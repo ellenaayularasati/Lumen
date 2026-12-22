@@ -1,0 +1,13 @@
+node_modules
+.next
+.env
+.env.local
+.DS_Store
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Taken usernames (local registry)
+data/
+
+# Personal Claude Code settings
+.claude/settings.local.json

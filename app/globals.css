@@ -1,0 +1,580 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1d1d1f;
+  --color-ink-soft: #6e6e73;
+  --color-aura-pink: #f7c6d9;
+  --color-aura-lavender: #cfc2f7;
+  --color-aura-sky: #a8d5f5;
+  --color-aura-mint: #b4e4cc;
+  --color-aura-cream: #fff3d6;
+  --color-dusk: #14121f;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: #f6f4fb;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid #5b7cf7;
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+/* ---------- Aura background ---------- */
+
+.aura-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  transition: background-color 900ms ease;
+}
+.aura-bg[data-tone="light"] {
+  background: linear-gradient(180deg, #f8f6fd 0%, #f4f8fb 50%, #f7fbf6 100%);
+}
+.aura-bg[data-tone="dusk"] {
+  background: linear-gradient(180deg, #14121f 0%, #1a1830 55%, #151b26 100%);
+}
+.aura-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  will-change: transform;
+  transition: opacity 900ms ease;
+}
+.aura-bg[data-tone="light"] .aura-blob {
+  opacity: 0.5;
+}
+.aura-bg[data-tone="dusk"] .aura-blob {
+  opacity: 0.2;
+}
+.aura-blob.b1 {
+  width: 55vmax;
+  height: 55vmax;
+  left: -18vmax;
+  top: -20vmax;
+  background: var(--color-aura-pink);
+  animation: drift-a 34s ease-in-out infinite alternate;
+}
+.aura-blob.b2 {
+  width: 48vmax;
+  height: 48vmax;
+  right: -16vmax;
+  top: -8vmax;
+  background: var(--color-aura-sky);
+  animation: drift-b 40s ease-in-out infinite alternate;
+}
+.aura-blob.b3 {
+  width: 50vmax;
+  height: 50vmax;
+  left: -12vmax;
+  bottom: -22vmax;
+  background: var(--color-aura-mint);
+  animation: drift-c 38s ease-in-out infinite alternate;
+}
+.aura-blob.b4 {
+  width: 44vmax;
+  height: 44vmax;
+  right: -14vmax;
+  bottom: -16vmax;
+  background: var(--color-aura-lavender);
+  animation: drift-a 44s ease-in-out infinite alternate-reverse;
+}
+/* A soft white veil over the middle keeps the colour at the edges, so the
+   background never competes with the orb. */
+.aura-veil {
+  position: absolute;
+  inset: 0;
+  transition: opacity 900ms ease;
+}
+.aura-bg[data-tone="light"] .aura-veil {
+  background: radial-gradient(ellipse 62% 58% at 50% 45%, rgba(255, 255, 255, 0.97) 0%, rgba(255, 255, 255, 0.9) 45%, rgba(255, 255, 255, 0) 100%);
+}
+.aura-bg[data-tone="dusk"] .aura-veil {
+  background: radial-gradient(ellipse 62% 58% at 50% 42%, rgba(20, 18, 31, 0.92) 0%, rgba(20, 18, 31, 0.7) 45%, rgba(20, 18, 31, 0) 100%);
+}
+@keyframes drift-a {
+  to {
+    transform: translate3d(10vmax, 8vmax, 0) scale(1.15);
+  }
+}
+@keyframes drift-b {
+  to {
+    transform: translate3d(-9vmax, 10vmax, 0) scale(0.9);
+  }
+}
+@keyframes drift-c {
+  to {
+    transform: translate3d(12vmax, -8vmax, 0) scale(1.1);
+  }
+}
+
+/* ---------- Aura orb (the coach) ---------- */
+
+.orb {
+  position: relative;
+  width: min(62vw, 250px);
+  aspect-ratio: 1;
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.orb-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: 58% 42% 55% 45% / 48% 56% 44% 52%;
+}
+.orb-halo {
+  inset: -22%;
+  background: conic-gradient(
+    from 40deg,
+    var(--color-aura-pink),
+    var(--color-aura-lavender),
+    var(--color-aura-sky),
+    var(--color-aura-mint),
+    var(--color-aura-cream),
+    var(--color-aura-pink)
+  );
+  filter: blur(46px);
+  opacity: 0.6;
+  animation: orb-spin 26s linear infinite, orb-morph 14s ease-in-out infinite alternate;
+}
+.orb-core {
+  background: conic-gradient(
+    from 200deg,
+    var(--color-aura-sky),
+    var(--color-aura-mint),
+    var(--color-aura-cream),
+    var(--color-aura-pink),
+    var(--color-aura-lavender),
+    var(--color-aura-sky)
+  );
+  filter: blur(18px);
+  animation: orb-spin 18s linear infinite reverse, orb-morph 10s ease-in-out infinite alternate;
+}
+.orb-shine {
+  inset: 14%;
+  background: radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 62%);
+  filter: blur(10px);
+  animation: orb-breathe 6s ease-in-out infinite;
+}
+.orb[data-state="idle"] {
+  animation: orb-breathe 6s ease-in-out infinite;
+}
+.orb[data-state="listening"] {
+  animation: orb-listen 1.8s ease-in-out infinite;
+}
+.orb[data-state="thinking"] {
+  animation: orb-breathe 2.4s ease-in-out infinite;
+}
+.orb[data-state="thinking"] .orb-core {
+  animation-duration: 3.2s, 4s;
+}
+.orb[data-state="thinking"] .orb-halo {
+  animation-duration: 6s, 5s;
+}
+.orb[data-state="speaking"] {
+  animation: orb-speak 1.15s ease-in-out infinite;
+}
+@keyframes orb-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes orb-morph {
+  0% {
+    border-radius: 58% 42% 55% 45% / 48% 56% 44% 52%;
+  }
+  50% {
+    border-radius: 46% 54% 42% 58% / 56% 44% 58% 42%;
+  }
+  100% {
+    border-radius: 52% 48% 60% 40% / 42% 58% 46% 54%;
+  }
+}
+@keyframes orb-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+@keyframes orb-listen {
+  0%,
+  100% {
+    transform: scale(1.1);
+  }
+  50% {
+    transform: scale(1.2);
+  }
+}
+@keyframes orb-speak {
+  0%,
+  100% {
+    transform: scale(1.02);
+  }
+  25% {
+    transform: scale(1.1);
+  }
+  55% {
+    transform: scale(1.04);
+  }
+  75% {
+    transform: scale(1.13);
+  }
+}
+
+/* ---------- Surfaces ---------- */
+
+.glass {
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: 0 10px 40px -18px rgba(60, 50, 110, 0.28);
+}
+.glass-dark {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 28px;
+  border-radius: 999px;
+  background: #1d1d1f;
+  color: #fff;
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  transition: transform 200ms ease, opacity 200ms ease, background 200ms ease;
+}
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #000;
+}
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.btn-primary:disabled {
+  opacity: 0.4;
+}
+.btn-primary.on-dark {
+  background: #fff;
+  color: #1d1d1f;
+}
+.btn-primary.on-dark:hover:not(:disabled) {
+  background: #ececf1;
+  color: #1d1d1f;
+}
+.btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-weight: 500;
+  font-size: 15px;
+  transition: background 200ms ease, opacity 200ms ease;
+}
+.btn-quiet:hover:not(:disabled) {
+  background: rgba(120, 120, 140, 0.12);
+}
+.btn-quiet:disabled {
+  opacity: 0.4;
+}
+
+/* ---------- Motion ---------- */
+
+.screen-enter {
+  animation: screen-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.fade-in {
+  animation: fade-in 600ms ease both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.sheet-enter {
+  animation: sheet-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+.dots span {
+  display: inline-block;
+  animation: dot 1.2s ease-in-out infinite;
+}
+.dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes dot {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Editable boxes in the lifestyle simulator: visible edge, clear focus. */
+.field {
+  box-shadow: inset 0 0 0 1px rgba(30, 30, 50, 0.1);
+  transition: box-shadow 150ms;
+}
+.field:hover {
+  box-shadow: inset 0 0 0 1px rgba(30, 30, 50, 0.22);
+}
+.field:focus-within {
+  box-shadow: inset 0 0 0 2px #5b7cf7;
+  background: rgba(255, 255, 255, 0.92);
+}
+/* The box itself shows focus, so the input inside doesn't need a second ring. */
+.field input:focus-visible {
+  outline: none;
+}
+
+/* ---------- Welcome intro ---------- */
+
+.intro-orb {
+  animation: intro-orb 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes intro-orb {
+  from {
+    opacity: 0;
+    transform: scale(0.35) translateY(40px);
+    filter: blur(14px);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+.intro-hello {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 600ms ease,
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 600ms ease,
+    font-size 600ms ease;
+}
+.intro-hello.is-in {
+  opacity: 1;
+  transform: none;
+}
+/* Once the page appears, the greeting steps back so the main line leads. */
+.intro-hello.is-settled {
+  color: var(--color-ink-soft, #6b6a73);
+  font-size: 22px;
+}
+.intro-fade {
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 700ms ease,
+    transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.intro-fade.is-in {
+  opacity: 1;
+  transform: none;
+}
+.intro-delay-1 {
+  transition-delay: 150ms;
+}
+.intro-delay-2 {
+  transition-delay: 300ms;
+}
+
+/* The welcome orb shrinks on short screens so the page never needs scrolling. */
+.welcome-orb {
+  width: min(62vw, 250px, 26vh);
+  flex-shrink: 0;
+}
+
+/* ---------- Topic tracker (conversation screen) ---------- */
+.topic-tracker {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+.topic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  cursor: default;
+}
+.topic-dot {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 1.5px solid rgb(255 255 255 / 0.28);
+  background: transparent;
+  transition: background 600ms ease, border-color 600ms ease, box-shadow 600ms ease, transform 600ms ease;
+}
+.topic[data-state="active"] .topic-dot {
+  border-color: var(--c1);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c1) 22%, transparent), 0 0 14px var(--c1);
+  animation: topic-pulse 2.2s ease-in-out infinite;
+}
+.topic[data-state="done"] .topic-dot {
+  border-color: transparent;
+  background: radial-gradient(circle at 32% 30%, #fff 0%, var(--c2) 35%, var(--c1) 100%);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--c1) 70%, transparent);
+  animation: topic-fill 700ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.topic-label {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  color: rgb(255 255 255 / 0.4);
+  transition: color 400ms ease;
+}
+.topic[data-state="active"] .topic-label { color: #fff; font-weight: 600; }
+.topic[data-state="done"] .topic-label { color: rgb(255 255 255 / 0.75); }
+/* Labels don't fit eight across on narrow phones; the pill under the orb names the topic there. */
+@media (max-width: 420px) {
+  .topic-label { display: none; }
+}
+
+.now-exploring {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 10px;
+  border-radius: 9999px;
+  font-size: 13px;
+  color: rgb(255 255 255 / 0.9);
+  background: color-mix(in srgb, var(--c1) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c1) 45%, transparent);
+}
+.now-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, var(--c1), var(--c2));
+  box-shadow: 0 0 8px var(--c1);
+}
+
+@keyframes topic-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+@keyframes topic-fill {
+  0% { transform: scale(0.4); opacity: 0.3; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .topic-dot { animation: none !important; }
+}
+
+/* ---------- Suggestion chips and pay/freedom slider (profile review) ---------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-ink);
+  background: rgb(255 255 255 / 0.55);
+  border: 1px solid color-mix(in srgb, var(--tint) 85%, #8a80b0 15%);
+  transition: background 200ms ease, transform 150ms ease, box-shadow 200ms ease;
+}
+.chip:hover { background: color-mix(in srgb, var(--tint) 35%, white); }
+.chip:active { transform: scale(0.96); }
+.chip[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: transparent;
+  font-weight: 600;
+  box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--tint) 90%, #000 10%);
+}
+.chip:focus-visible, .pay-slider:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+
+.pay-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #fff3d6, #f7c6d9 30%, #cfc2f7 55%, #a8d5f5 78%, #b4e4cc);
+  cursor: pointer;
+}
+.pay-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid var(--color-ink);
+  box-shadow: 0 3px 10px rgba(40, 30, 80, 0.25);
+  transition: transform 150ms ease;
+}
+.pay-slider::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid var(--color-ink);
+}
+.pay-slider:active::-webkit-slider-thumb { transform: scale(1.12); }
+/* Until the person chooses, the thumb sits in the middle, faded, so it doesn't look like an answer. */
+.pay-slider[data-unset="true"]::-webkit-slider-thumb { opacity: 0.35; border-style: dashed; }
+.pay-slider[data-unset="true"]::-moz-range-thumb { opacity: 0.35; border-style: dashed; }
