@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { usernameProblem } from "@/lib/avatar";
+import { usernameProblem } from "@/lib/identity";
 import { claim, isAvailable } from "@/lib/usernames";
 
 export const runtime = "nodejs";

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AvatarSchema } from "./avatar";
+import { PhotoSchema } from "./identity";
 
 export const CHECKPOINTS = [
   "interests",
@@ -44,7 +44,36 @@ export const CoachRequestSchema = z.object({
   messages: z.array(ChatMessageSchema).min(1).max(80),
   covered: z.array(z.enum(CHECKPOINTS)),
   elapsedSeconds: z.number().min(0),
+  /** What the student imported from their LinkedIn PDF, as short plain text. */
+  background: z.string().max(6000).optional(),
 });
+
+// ---------- LinkedIn PDF import ----------
+
+/**
+ * What we keep from a LinkedIn "Save to PDF" export. Contact details (email, phone, URLs, address)
+ * are deliberately left out.
+ */
+export const LinkedInSchema = z.object({
+  headline: z.string(),
+  education: z.array(
+    z.object({ school: z.string(), degree: z.string(), field: z.string(), dates: z.string() }),
+  ),
+  experience: z.array(
+    z.object({
+      title: z.string(),
+      organisation: z.string(),
+      dates: z.string(),
+      highlights: z.string().describe("One short line on what they did, from the PDF only. Empty if none."),
+    }),
+  ),
+  certifications: z.array(z.object({ name: z.string(), issuer: z.string(), date: z.string() })),
+  skills: z.array(z.string()),
+  languages: z.array(z.string()),
+  other: z.array(z.string()).describe("Volunteering, projects, honours or awards, one short line each."),
+  readable: z.boolean().describe("False if this doesn't look like a LinkedIn profile or CV."),
+});
+export type LinkedIn = z.infer<typeof LinkedInSchema>;
 
 // ---------- Profile ----------
 
@@ -172,8 +201,27 @@ export const CareerResultsSchema = z.object({
 });
 export type CareerResults = z.infer<typeof CareerResultsSchema>;
 
+// ---------- Current work ----------
+
+export const WORK_STATUSES = ["not_working", "part_time", "full_time", "between_jobs"] as const;
+export type WorkStatus = (typeof WORK_STATUSES)[number];
+export const WORK_LABELS: Record<WorkStatus, string> = {
+  not_working: "Not working yet",
+  part_time: "Part-time job or internship",
+  full_time: "Working full-time",
+  between_jobs: "Between jobs",
+};
+export const WorkSchema = z.object({
+  status: z.enum(WORK_STATUSES),
+  /** Their job (or last job, if between jobs). Empty when not working. */
+  title: z.string().max(200),
+  fromLinkedIn: z.boolean().optional(),
+});
+export type Work = z.infer<typeof WorkSchema>;
+
 export const CareersRequestSchema = z.object({
   profile: ProfileSchema,
+  work: WorkSchema.nullable().optional(),
   corrections: z.string().max(2000).optional(),
   priority: z.enum(DIMENSIONS).nullable().optional(),
   secondary: z.enum(DIMENSIONS).nullable().optional(),
@@ -244,11 +292,24 @@ export const RoadmapSchema = z.object({
 });
 export type Roadmap = z.infer<typeof RoadmapSchema>;
 
+/** How a finished roadmap step felt, asked when it's ticked off. */
+export const STEP_FEELINGS = ["loved", "okay", "disliked"] as const;
+export type StepFeeling = (typeof STEP_FEELINGS)[number];
+export const STEP_FEELING_TEXT: Record<StepFeeling, string> = {
+  loved: "loved it",
+  okay: "it was okay",
+  disliked: "didn't enjoy it",
+};
+
 export const RoadmapEntrySchema = z.object({
   career: z.string(),
   inputs: RoadmapInputsSchema,
   plan: RoadmapSchema,
   done: z.array(z.number().int()),
+  /** Step index → how it felt, for finished steps they rated. */
+  feelings: z.record(z.string(), z.enum(STEP_FEELINGS)).optional(),
+  /** "step:resource" → taken, and how it felt once they say ("taken" means not rated yet). */
+  resourcesTaken: z.record(z.string(), z.enum(["taken", ...STEP_FEELINGS])).optional(),
   createdAt: z.number(),
   stale: z.boolean(),
 });
@@ -263,6 +324,99 @@ export const RoadmapRequestSchema = z.object({
   }),
   inputs: RoadmapInputsSchema,
   acquired: z.array(z.string().max(400)).max(40),
+});
+
+// ---------- What to study: majors, minors and courses ----------
+
+export const EDUCATION_STAGES = ["high_school", "university", "graduated_open", "graduated_done"] as const;
+export type EducationStage = (typeof EDUCATION_STAGES)[number];
+
+export const EDUCATION_LABELS: Record<EducationStage, string> = {
+  high_school: "In high school",
+  university: "At university or college",
+  graduated_open: "Graduated, might study more",
+  graduated_done: "Graduated, not going back to study",
+};
+
+export const EducationSchema = z.object({
+  stage: z.enum(EDUCATION_STAGES),
+  /** What they study or studied, if they said. */
+  field: z.string().max(200),
+});
+export type Education = z.infer<typeof EducationSchema>;
+
+export const STUDY_KINDS = ["major", "minor", "electives", "postgraduate", "short_courses"] as const;
+export type StudyKind = (typeof STUDY_KINDS)[number];
+
+export const StudyPlanSchema = z.object({
+  intro: z.string(),
+  paths: z.array(
+    z.object({
+      name: z.string(),
+      kind: z.enum(STUDY_KINDS),
+      why_fit: z.string(),
+      /** Careers from their map that this path leads towards. */
+      leads_to: z.array(z.string()),
+      what_its_like: z.string(),
+      less_obvious: z.boolean(),
+      /** How well studying the subject itself suits them (separate from the careers it leads to). */
+      ratings: z.object({ interest: RatingSchema, skills: RatingSchema, values: RatingSchema }),
+      /** Typical course names found in many university catalogues, not a specific school's. */
+      courses: z.array(z.object({ name: z.string(), about: z.string() })),
+    }),
+  ),
+  caveat: z.string(),
+});
+export type StudyPlan = z.infer<typeof StudyPlanSchema>;
+
+/**
+ * Two separate answers per course: have they taken it, and do they want it. So "taken and loved it"
+ * and "taken but didn't like it" are both possible.
+ */
+export const CourseReactionSchema = z.object({
+  taken: z.boolean().optional(),
+  interest: z.enum(["interested", "not_interested"]).optional(),
+});
+export type CourseReaction = z.infer<typeof CourseReactionSchema>;
+
+/** Reads course picks, including the older one-choice format ("interested", "taken", "not_for_me"). */
+export function normalizeReactions(raw: unknown): Record<string, CourseReaction> {
+  const out: Record<string, CourseReaction> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [course, value] of Object.entries(raw as Record<string, unknown>)) {
+    let r: CourseReaction | null = null;
+    if (value === "interested") r = { interest: "interested" };
+    else if (value === "not_for_me") r = { interest: "not_interested" };
+    else if (value === "taken") r = { taken: true };
+    else {
+      const parsed = CourseReactionSchema.safeParse(value);
+      if (parsed.success) r = parsed.data;
+    }
+    if (r && (r.taken !== undefined || r.interest !== undefined)) out[course] = r;
+  }
+  return out;
+}
+
+export const StudyEntrySchema = z.object({
+  plan: StudyPlanSchema,
+  /** What it was made from (careers and education), to tell when it's out of date. */
+  basedOn: z.string(),
+  createdAt: z.number(),
+});
+export type StudyEntry = z.infer<typeof StudyEntrySchema>;
+
+export const StudyRequestSchema = z.object({
+  profile: ProfileSchema,
+  careers: z
+    .array(z.object({ title: z.string().max(200), one_liner: z.string().max(600) }))
+    .min(1)
+    .max(8),
+  education: EducationSchema,
+  reactions: z.object({
+    interested: z.array(z.string().max(200)).max(80),
+    taken: z.array(z.string().max(200)).max(80),
+    not_for_me: z.array(z.string().max(200)).max(80),
+  }),
 });
 
 // ---------- Feature 4: career and lifestyle simulator ----------
@@ -414,31 +568,19 @@ export const PlanFileSchema = z.object({
   username: z.string().max(20).nullable().optional(),
   /** Secret that proves this plan's owner claimed the username, so they can keep it on another device. */
   userToken: z.string().max(100).nullable().optional(),
-  avatar: AvatarSchema.nullable().optional(),
+  photo: PhotoSchema.nullable().optional(),
   corrections: z.string(),
   results: CareerResultsSchema,
   roadmap: RoadmapEntrySchema.nullable(),
   simulator: SimulatorStateSchema.nullable(),
   checkins: z.array(CheckinRecordSchema),
   lastAdaptation: AdaptationSchema.nullable(),
+  education: EducationSchema.nullable().optional(),
+  work: WorkSchema.nullable().optional(),
+  // Study suggestions from an older version are dropped rather than stopping the file from opening.
+  study: StudyEntrySchema.nullable().optional().catch(null),
+  courseReactions: z.record(z.string(), z.unknown()).transform(normalizeReactions).optional(),
+  linkedin: LinkedInSchema.nullable().optional(),
 });
 export type PlanFile = z.infer<typeof PlanFileSchema>;
 
-// ---------- LinkedIn hand-off: a message the student sends themselves ----------
-
-export const OutreachRequestSchema = z.object({
-  career: z.object({
-    title: z.string().max(200),
-    one_liner: z.string().max(600),
-    why_fit: z.array(z.string().max(600)).max(8),
-    evidence: z.array(z.string().max(600)).max(8),
-  }),
-});
-
-export const OutreachSchema = z.object({
-  /** A short note for a LinkedIn connection request. */
-  message: z.string(),
-  /** Questions the student could ask in the conversation. */
-  questions: z.array(z.string()),
-});
-export type Outreach = z.infer<typeof OutreachSchema>;

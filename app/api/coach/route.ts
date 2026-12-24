@@ -1,4 +1,4 @@
-import { COACH_SYSTEM } from "@/lib/prompts";
+import { COACH_SYSTEM, linkedinCoachNote } from "@/lib/prompts";
 import { errorResponse, generateStructured, warmUp } from "@/lib/claude";
 import { CHECKPOINTS, CoachRequestSchema, CoachTurnSchema } from "@/lib/schemas";
 
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   if (!body.success) {
     return Response.json({ error: "Invalid request.", code: "bad_request" }, { status: 400 });
   }
-  const { messages, covered, elapsedSeconds } = body.data;
+  const { messages, covered, elapsedSeconds, background } = body.data;
   if (messages[messages.length - 1].role !== "user") {
     return Response.json({ error: "The last message must be from the user.", code: "bad_request" }, { status: 400 });
   }
@@ -37,6 +37,7 @@ export async function POST(request: Request) {
         ? "instruction: time is short. No more follow-ups; ask only about not-yet-covered checkpoints, briefly."
         : "instruction: continue the conversation.",
     "</app_state>",
+    ...(background?.trim() ? [linkedinCoachNote(background.trim())] : []),
   ].join("\n");
 
   // The conversation shown to the model starts with a neutral user turn because

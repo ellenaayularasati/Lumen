@@ -1,15 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDictation } from "@/hooks/useDictation";
 import { useSpeech } from "@/hooks/useSpeech";
 import type { Session } from "@/hooks/useSession";
-import { FIRST_QUESTION, OPENING } from "@/lib/prompts";
-import { CHECKPOINTS, type ChatMessage, type CoachTurn } from "@/lib/schemas";
+import { FIRST_QUESTION, LINKEDIN_OPENING_NOTE, OPENING } from "@/lib/prompts";
+import type { ChatMessage, CoachTurn } from "@/lib/schemas";
+import { linkedinBackground } from "@/lib/linkedinImport";
 import { AuraOrb, type OrbState } from "./Aura";
 import { ArrowUpIcon, CloseIcon, ListIcon, MicIcon, StopIcon, VolumeIcon, VolumeOffIcon } from "./Icons";
 import { Sheet } from "./Sheet";
-import { NowExploring, TopicTracker } from "./TopicTracker";
+import { TopicTracker } from "./TopicTracker";
 
 type Props = {
   session: Session;
@@ -54,15 +55,16 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
   // Begin the conversation: the coach speaks first.
   useEffect(() => {
     if (messages.length > 0) return;
+    const opening = session.linkedin ? `${OPENING} ${LINKEDIN_OPENING_NOTE}` : OPENING;
     update({
       messages: [
-        { role: "coach", text: OPENING },
+        { role: "coach", text: opening },
         { role: "coach", text: FIRST_QUESTION },
       ],
       startedAt: Date.now(),
       currentTopic: "interests",
     });
-    speech.speak(`${OPENING} ${FIRST_QUESTION}`);
+    speech.speak(`${opening} ${FIRST_QUESTION}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -99,6 +101,7 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
             messages: history,
             covered: session.covered,
             elapsedSeconds: startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0,
+            ...(session.linkedin ? { background: linkedinBackground(session.linkedin) } : {}),
           }),
         });
         const data = await response.json().catch(() => null);
@@ -176,6 +179,29 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
   };
 
   const lastCoachIndex = messages.findLastIndex((m) => m.role === "coach");
+
+  // Fit the coach area to the screen: shrink the orb, spacing and text together instead of scrolling.
+  const coachRef = useRef<HTMLElement>(null);
+  const coachInnerRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const box = coachRef.current;
+      const inner = coachInnerRef.current;
+      if (!box || !inner) return;
+      let f = 1;
+      box.style.setProperty("--fit", "1");
+      for (let i = 0; i < 6; i++) {
+        const need = inner.offsetHeight;
+        const have = box.clientHeight;
+        if (need <= have || f <= 0.5) break;
+        f = Math.max(0.5, f * (have / need) * 0.98);
+        box.style.setProperty("--fit", f.toFixed(3));
+      }
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [lastCoachIndex, messages.length, error, readyForReview, dictation.error]);
   const coachText = lastCoachIndex >= 0 ? messages[lastCoachIndex].text : "";
   const isOpening = messages.length === 2 && messages.every((m) => m.role === "coach");
   const waitingOnRetry = messages.length > 0 && messages[messages.length - 1].role === "user" && !thinking;
@@ -196,7 +222,7 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
   }[orbState];
 
   return (
-    <main className="screen-enter mx-auto flex h-dvh w-full max-w-[520px] flex-col px-5 pb-5 pt-4 text-white">
+    <main className="screen-enter mx-auto flex h-dvh w-full max-w-[520px] flex-col px-5 pb-5 pt-4 text-ink">
       {/* Top bar */}
       <header className="flex items-center justify-between">
         <div className="flex gap-2">
@@ -205,7 +231,7 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
             aria-pressed={speech.muted}
             aria-label={speech.muted ? "Turn the coach's voice on" : "Mute the coach's voice"}
             title={speech.muted ? "Voice off" : "Voice on"}
-            className="glass-dark flex h-11 w-11 items-center justify-center rounded-full"
+            className="glass flex h-11 w-11 items-center justify-center rounded-full"
           >
             {speech.muted ? <VolumeOffIcon /> : <VolumeIcon />}
           </button>
@@ -213,7 +239,7 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
             onClick={() => setShowTranscript(true)}
             aria-label="Show the conversation so far"
             title="Conversation so far"
-            className="glass-dark flex h-11 w-11 items-center justify-center rounded-full"
+            className="glass flex h-11 w-11 items-center justify-center rounded-full"
           >
             <ListIcon />
           </button>
@@ -222,7 +248,7 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
           onClick={confirmReset}
           aria-label="Start over"
           title="Start over"
-          className="glass-dark flex h-11 w-11 items-center justify-center rounded-full"
+          className="glass flex h-11 w-11 items-center justify-center rounded-full"
         >
           <CloseIcon />
         </button>
@@ -234,18 +260,23 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
       </div>
 
       {/* Coach */}
-      <section className="-mx-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-5 text-center [mask-image:linear-gradient(to_bottom,transparent,black_36px,black_calc(100%-36px),transparent)]">
-        <div className="my-auto flex flex-col items-center gap-7 py-6">
+      {/* Shrinks to fit the screen (via --fit) rather than scrolling. */}
+      {/* Not clipped, so the orb's glow stays a full circle. The three parts spread evenly down the space. */}
+      <section ref={coachRef} className="-mx-5 flex min-h-0 flex-1 flex-col px-5 text-center">
+        <div
+          ref={coachInnerRef}
+          className="flex min-h-full shrink-0 flex-col items-center justify-evenly gap-[calc(1.25rem*var(--fit,1))] py-[calc(1.5rem*var(--fit,1))]"
+        >
         <button
           onClick={() => speech.speaking && speech.stop()}
           aria-label={speech.speaking ? "Stop the coach speaking" : "Coach"}
           className="rounded-full"
           tabIndex={speech.speaking ? 0 : -1}
         >
-          <AuraOrb state={orbState} className="!w-[min(46vw,190px)]" />
+          <AuraOrb state={orbState} className="!w-[calc(min(46vw,190px)*var(--fit,1))]" />
         </button>
 
-        <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-white/60" aria-live="polite">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-ink-soft" aria-live="polite">
           {statusWord}
           {orbState === "thinking" && (
             <span className="dots" aria-hidden="true">
@@ -256,18 +287,18 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
           )}
         </p>
 
-        <div className="-mt-3">
-          <NowExploring current={currentTopic} allDone={readyForReview || covered.length === CHECKPOINTS.length} />
-        </div>
+
 
         <div aria-live="polite" className="w-full">
           {isOpening && (
-            <p className="fade-in mx-auto mb-5 max-w-[400px] text-[15px] leading-relaxed text-white/65">{OPENING}</p>
+            <p className="fade-in mx-auto mb-[calc(1.25rem*var(--fit,1))] max-w-[400px] text-[calc(15px*max(var(--fit,1),0.87))] leading-relaxed text-ink-soft">
+              {messages[0]?.role === "coach" ? messages[0].text : OPENING}
+            </p>
           )}
           <p
             key={lastCoachIndex}
             className={`fade-in mx-auto max-w-[440px] font-serif leading-[1.25] tracking-[-0.01em] transition-opacity duration-500 ${
-              coachText.length > 220 ? "text-[21px]" : "text-[26px]"
+              coachText.length > 220 ? "text-[calc(21px*max(var(--fit,1),0.8))]" : "text-[calc(26px*max(var(--fit,1),0.72))]"
             } ${thinking ? "opacity-40" : "opacity-100"}`}
           >
             {coachText}
@@ -278,11 +309,11 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
 
       {/* Errors */}
       {error && (
-        <div role="alert" className="glass-dark fade-in mb-3 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-[14px]">
+        <div role="alert" className="glass fade-in mb-3 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-[14px]">
           <span>{error}</span>
           {waitingOnRetry && (
             <button
-              className="shrink-0 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-ink"
+              className="shrink-0 rounded-full bg-ink px-4 py-2 text-[13px] font-semibold text-white"
               onClick={() => void requestTurn(messages)}
             >
               Try again
@@ -291,7 +322,7 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
         </div>
       )}
       {dictation.error && (
-        <p role="status" className="mb-3 text-center text-[13px] leading-relaxed text-white/70">
+        <p role="status" className="mb-3 text-center text-[13px] leading-relaxed text-ink-soft">
           {dictation.error === "denied"
             ? "The microphone is blocked for this page. You can keep going by typing, or allow the mic in your browser's site settings."
             : dictation.error === "unsupported"
@@ -302,14 +333,14 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
 
       {/* Review button */}
       {readyForReview && !thinking && (
-        <button className="btn-primary on-dark fade-in mb-3 w-full" onClick={finish}>
+        <button className="btn-primary fade-in mb-3 w-full" onClick={finish}>
           See what I heard
         </button>
       )}
 
       {/* Input */}
       <form
-        className="glass-dark flex items-end gap-2 rounded-[28px] p-2 pl-4"
+        className="glass flex items-end gap-2 rounded-[28px] p-2 pl-4"
         onSubmit={(e) => {
           e.preventDefault();
           send();
@@ -339,7 +370,7 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
           placeholder={
             dictation.listening ? "Listening… speak, then send" : readyForReview ? "Add or correct anything…" : "Type or tap the mic…"
           }
-          className="max-h-[36dvh] min-h-[44px] flex-1 resize-none bg-transparent py-[11px] text-[16px] leading-snug text-white outline-none placeholder:text-white/45"
+          className="max-h-[36dvh] min-h-[44px] flex-1 resize-none bg-transparent py-[11px] text-[16px] leading-snug text-ink outline-none placeholder:text-ink-soft/70"
         />
         <button
           type="button"
@@ -348,7 +379,7 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
           aria-label={dictation.listening ? "Stop listening" : "Answer by voice"}
           title={dictation.listening ? "Stop listening" : "Answer by voice"}
           className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors ${
-            dictation.listening ? "bg-aura-pink text-ink" : "bg-white/12 text-white hover:bg-white/20"
+            dictation.listening ? "bg-aura-pink text-ink" : "bg-black/5 text-ink hover:bg-black/10"
           }`}
         >
           {dictation.listening ? <StopIcon /> : <MicIcon />}
@@ -358,13 +389,13 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
           disabled={!input.trim() || thinking}
           aria-label="Send answer"
           title="Send"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-ink transition-opacity disabled:opacity-30"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-white transition-opacity disabled:opacity-30"
         >
           <ArrowUpIcon />
         </button>
       </form>
 
-      <div className="mt-2 flex items-center justify-center gap-1 text-white/70">
+      <div className="mt-2 flex items-center justify-center gap-1 text-ink-soft">
         {!readyForReview && (
           <button className="btn-quiet !text-[14px]" disabled={thinking} onClick={() => send("I'd like to skip this question.")}>
             Skip this question
@@ -376,7 +407,7 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
           </button>
         )}
       </div>
-      <p className="mt-1 text-center text-[11.5px] text-white/40">Exploration, not diagnosis. Share only what you&rsquo;re comfortable with.</p>
+      <p className="mt-1 text-center text-[11.5px] text-ink-soft/80">Exploration, not diagnosis. Share only what you&rsquo;re comfortable with.</p>
 
       {showTranscript && (
         <Sheet title="Conversation so far" onClose={() => setShowTranscript(false)}>

@@ -9,6 +9,24 @@
   --color-aura-mint: #b4e4cc;
   --color-aura-cream: #fff3d6;
   --color-dusk: #14121f;
+  /* Named colours for tinted panels and their text. Each has a dark-mode version further down,
+     so use these (not raw hex) for any coloured box or coloured text. */
+  --color-pink-soft: #f7d7e3;
+  --color-sky-soft: #dcebfa;
+  --color-mint-soft: #c9ecd9;
+  --color-cream-soft: #fbefcc;
+  --color-lavender-soft: #eef1ff;
+  --color-pink-ink: #6d1c3a;
+  --color-sky-ink: #12405f;
+  --color-mint-ink: #103d2a;
+  --color-cream-ink: #5c4a12;
+  --color-lavender-ink: #3d2f7a;
+  --color-danger: #a3324f;
+  --color-success: #1f6b45;
+  --color-link: #3b5bd6;
+  /* Highlight cards (e.g. the simulator's overall result): black in light mode, a deep tint in dark. */
+  --color-feature: #1d1d1f;
+  --color-on-feature: #ffffff;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
 }
@@ -48,8 +66,9 @@ button:disabled {
   overflow: hidden;
   transition: background-color 900ms ease;
 }
+/* Plain white pages: no coloured aura behind the content. */
 .aura-bg[data-tone="light"] {
-  background: linear-gradient(180deg, #f8f6fd 0%, #f4f8fb 50%, #f7fbf6 100%);
+  background: #ffffff;
 }
 .aura-bg[data-tone="dusk"] {
   background: linear-gradient(180deg, #14121f 0%, #1a1830 55%, #151b26 100%);
@@ -61,11 +80,9 @@ button:disabled {
   will-change: transform;
   transition: opacity 900ms ease;
 }
-.aura-bg[data-tone="light"] .aura-blob {
-  opacity: 0.5;
-}
-.aura-bg[data-tone="dusk"] .aura-blob {
-  opacity: 0.2;
+.aura-bg .aura-blob,
+.aura-bg .aura-veil {
+  display: none;
 }
 .aura-blob.b1 {
   width: 55vmax;
@@ -284,6 +301,10 @@ button:disabled {
 .btn-primary:disabled {
   opacity: 0.4;
 }
+/* Clickable but not ready yet: pressing it points to what still needs doing. */
+.btn-primary[aria-disabled="true"] {
+  opacity: 0.5;
+}
 .btn-primary.on-dark {
   background: #fff;
   color: #1d1d1f;
@@ -314,7 +335,7 @@ button:disabled {
 /* ---------- Motion ---------- */
 
 .screen-enter {
-  animation: screen-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: screen-in 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 @keyframes screen-in {
   from {
@@ -441,7 +462,7 @@ button:disabled {
 
 /* The welcome orb shrinks on short screens so the page never needs scrolling. */
 .welcome-orb {
-  width: min(62vw, 250px, 26vh);
+  width: min(62vw, 250px, 21vh);
   flex-shrink: 0;
 }
 
@@ -463,7 +484,7 @@ button:disabled {
   width: 18px;
   height: 18px;
   border-radius: 9999px;
-  border: 1.5px solid rgb(255 255 255 / 0.28);
+  border: 1.5px solid color-mix(in srgb, var(--color-ink) 20%, transparent);
   background: transparent;
   transition: background 600ms ease, border-color 600ms ease, box-shadow 600ms ease, transform 600ms ease;
 }
@@ -474,7 +495,7 @@ button:disabled {
 }
 .topic[data-state="done"] .topic-dot {
   border-color: transparent;
-  background: radial-gradient(circle at 32% 30%, #fff 0%, var(--c2) 35%, var(--c1) 100%);
+  background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--c2) 35%, var(--c1) 100%);
   box-shadow: 0 0 12px color-mix(in srgb, var(--c1) 70%, transparent);
   animation: topic-fill 700ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -484,14 +505,15 @@ button:disabled {
   letter-spacing: 0.02em;
   line-height: 1;
   white-space: nowrap;
-  color: rgb(255 255 255 / 0.4);
+  color: color-mix(in srgb, var(--color-ink) 45%, transparent);
   transition: color 400ms ease;
 }
-.topic[data-state="active"] .topic-label { color: #fff; font-weight: 600; }
-.topic[data-state="done"] .topic-label { color: rgb(255 255 255 / 0.75); }
-/* Labels don't fit eight across on narrow phones; the pill under the orb names the topic there. */
+.topic[data-state="active"] .topic-label { color: var(--color-ink); font-weight: 600; }
+.topic[data-state="done"] .topic-label { color: color-mix(in srgb, var(--color-ink) 75%, transparent); }
+/* Eight labels don't fit across a narrow phone: there, only the current topic is named. */
 @media (max-width: 420px) {
-  .topic-label { display: none; }
+  .topic-label { visibility: hidden; }
+  .topic[data-state="active"] .topic-label { visibility: visible; }
 }
 
 .now-exploring {
@@ -539,8 +561,12 @@ button:disabled {
   border: 1px solid color-mix(in srgb, var(--tint) 85%, #8a80b0 15%);
   transition: background 200ms ease, transform 150ms ease, box-shadow 200ms ease;
 }
-.chip:hover { background: color-mix(in srgb, var(--tint) 35%, white); }
+/* Hover only on devices with a mouse, so a tapped chip on a phone doesn't stay half-shaded. */
+@media (hover: hover) {
+  .chip:hover { background: color-mix(in srgb, var(--tint) 35%, white); }
+}
 .chip:active { transform: scale(0.96); }
+.review-footer { background: linear-gradient(to top, rgba(255, 255, 255, 0.96) 55%, transparent); }
 .chip[aria-pressed="true"] {
   background: var(--tint);
   border-color: transparent;
@@ -578,3 +604,210 @@ button:disabled {
 /* Until the person chooses, the thumb sits in the middle, faded, so it doesn't look like an answer. */
 .pay-slider[data-unset="true"]::-webkit-slider-thumb { opacity: 0.35; border-style: dashed; }
 .pay-slider[data-unset="true"]::-moz-range-thumb { opacity: 0.35; border-style: dashed; }
+
+/* Scroll if ever truly needed, but never show a scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+/* Glow behind the touch orb: hidden on white, a soft rainbow halo in dark mode (like the home orb). */
+.touch-orb-halo {
+  position: absolute;
+  inset: -12%;
+  border-radius: 9999px;
+  background: conic-gradient(from 40deg, #f4a6c6, #b8a6f3, #86c4f2, #8edab6, #ffde96, #f4a6c6);
+  filter: blur(44px);
+  opacity: 0;
+  pointer-events: none;
+  animation: orb-spin 26s linear infinite;
+}
+html[data-theme="dark"] .touch-orb-halo {
+  opacity: 0.32;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------- Dark mode (chosen with the switch on the home screen) ----------
+   Tailwind's white and black utilities read --color-white and --color-black, so swapping them with
+   the ink colours turns light surfaces dark and keeps every ink/white pair readable. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #f2f2f3;
+  --color-ink-soft: #a6a6ab;
+  --color-white: #3b3b3e;
+  --color-black: #ffffff;
+  /* Pastels used as box backgrounds become deep tints, and the text on them becomes light. */
+  --color-aura-pink: #6a3a4f;
+  --color-aura-lavender: #4d4478;
+  --color-aura-sky: #2f5470;
+  --color-aura-mint: #2f5a46;
+  --color-aura-cream: #5a4e2c;
+  --color-pink-soft: #4a2d39;
+  --color-sky-soft: #243746;
+  --color-mint-soft: #233a30;
+  --color-cream-soft: #3f3723;
+  --color-lavender-soft: #34314a;
+  --color-pink-ink: #f7c3d6;
+  --color-sky-ink: #bfdef6;
+  --color-mint-ink: #b8e6cd;
+  --color-cream-ink: #f1da9c;
+  --color-lavender-ink: #d6ccfa;
+  --color-danger: #ff9db4;
+  --color-success: #8edcb1;
+  --color-link: #a3b4ff;
+  --color-feature: #38344d;
+  --color-on-feature: #f2f2f3;
+}
+/* The orbs keep their real pastels in dark mode. */
+html[data-theme="dark"] .orb {
+  --color-aura-pink: #f7c6d9;
+  --color-aura-lavender: #cfc2f7;
+  --color-aura-sky: #a8d5f5;
+  --color-aura-mint: #b4e4cc;
+  --color-aura-cream: #fff3d6;
+}
+/* Editable boxes in the simulator: light edge and a dark fill when focused. */
+html[data-theme="dark"] .field {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .field:hover {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+html[data-theme="dark"] .field:focus-within {
+  background: #333336;
+}
+html[data-theme="dark"] body,
+html[data-theme="dark"] .aura-bg[data-tone="light"] {
+  background: #1c1c1e;
+}
+/* Three layers of depth: the page (darkest), cards (lighter, with a faint edge) and boxes inside
+   cards (lighter again, from --color-white), so each level is easy to tell apart. */
+html[data-theme="dark"] .glass {
+  background: #2a2a2d;
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 14px 40px -16px rgba(0, 0, 0, 0.6);
+}
+html[data-theme="dark"] .btn-primary {
+  background: #f2f2f3;
+  color: #1c1c1e;
+}
+html[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+  background: #ffffff;
+}
+html[data-theme="dark"] .chip {
+  background: rgba(255, 255, 255, 0.06);
+}
+@media (hover: hover) {
+  html[data-theme="dark"] .chip:hover {
+    background: color-mix(in srgb, var(--tint) 22%, #2a2a2d);
+  }
+}
+/* Pressed chips fill with their section's pastel, even while hovered or tapped, so they never go grey.
+   Pastel fills stay light, so the text on them stays dark. */
+html[data-theme="dark"] .chip[aria-pressed="true"],
+html[data-theme="dark"] .chip[aria-pressed="true"]:hover {
+  background: var(--tint);
+  color: #1d1d1f;
+}
+.chip[aria-pressed="true"]:hover { background: var(--tint); }
+/* Bottom action bar on the profile review: fades into the page colour in both themes. */
+html[data-theme="dark"] .review-footer {
+  background: linear-gradient(to top, rgba(28, 28, 30, 0.97) 55%, transparent);
+}
+
+/* Light/dark switch in the same corner on every screen. The welcome screen keeps its
+   one-screen layout (its centred content leaves the corner free), so it gets no strip. Floats in the margin on wide
+   screens; on narrow ones it gets its own strip at the top so it never covers a button. */
+.theme-corner {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.75rem;
+  z-index: 40;
+}
+@media (min-width: 900px) {
+  .theme-corner {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+  }
+}
+@media (max-width: 899px) {
+  html:has(.theme-corner:not(.is-welcome)) {
+    --theme-gap: 3rem;
+  }
+  html:has(.theme-corner:not(.is-welcome)) body {
+    padding-top: var(--theme-gap);
+  }
+  html:has(.theme-corner:not(.is-welcome)) main.h-dvh {
+    height: calc(100dvh - var(--theme-gap));
+  }
+  html:has(.theme-corner:not(.is-welcome)) main.min-h-dvh {
+    min-height: calc(100dvh - var(--theme-gap));
+  }
+}
+
+/* "Ask Lumen" helper: docked in the right-hand space on wide screens, a panel from the
+   corner button on narrower ones. */
+.help-docked {
+  right: 1rem;
+  top: 4.25rem;
+  bottom: 1rem;
+  width: clamp(260px, calc((100vw - 720px) / 2 - 40px), 380px);
+}
+/* Narrow screens (phones, half a laptop screen): a compact panel. */
+.help-floating {
+  width: min(340px, calc(100vw - 1.5rem));
+  height: min(460px, calc(100dvh - 6rem));
+  font-size: 0.95em;
+}
+/* Solid, so the page underneath never shows through. */
+.help-panel,
+.help-bubble {
+  background: #fff;
+  border: 1px solid rgba(30, 30, 50, 0.1);
+  box-shadow: 0 18px 50px -16px rgba(40, 35, 80, 0.35);
+}
+html[data-theme="dark"] .help-panel,
+html[data-theme="dark"] .help-bubble {
+  background: #2a2a2d;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 50px -16px rgba(0, 0, 0, 0.7);
+}
+/* Leave room under every page so the "Ask me" button never covers the last button or
+   the conversation's typing box. */
+html:has(.help-bubble) body {
+  padding-bottom: 4.5rem;
+}
+/* The profile check's Continue bar sits above the button rather than under it. */
+html:has(.help-bubble) .review-footer {
+  padding-bottom: 5rem;
+}
+html:has(.help-bubble):has(.theme-corner) main.h-dvh {
+  height: calc(100dvh - var(--theme-gap, 0px) - 4.5rem);
+}
+html:has(.help-bubble):has(.theme-corner) main.min-h-dvh {
+  min-height: calc(100dvh - var(--theme-gap, 0px) - 4.5rem);
+}
+.help-dots span {
+  display: inline-block;
+  animation: help-dot 1.2s infinite ease-in-out;
+  margin: 0 1px;
+}
+.help-dots span:nth-child(2) { animation-delay: 0.15s; }
+.help-dots span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes help-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+.lumen-buddy-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: buddy-blink 5s infinite;
+}
+@keyframes buddy-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lumen-buddy-eyes, .help-dots span { animation: none; }
+}

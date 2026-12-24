@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DIMENSIONS, DIMENSION_LABELS, togglePick, type Dimension } from "@/lib/schemas";
+import { ArrowLeftIcon } from "./Icons";
 
 const RANK = ["1st", "2nd"] as const;
 
@@ -20,7 +21,7 @@ export function Priority({
   return (
     <main className="screen-enter mx-auto flex min-h-dvh w-full max-w-[560px] flex-col px-5 pb-8 pt-8">
       <button className="btn-quiet -ml-3 self-start !min-h-9 !px-3 !text-[13px] text-ink-soft" onClick={onBack}>
-        ← Back to my profile
+        <ArrowLeftIcon width={15} height={15} className="inline-block shrink-0 align-[-3px] mr-1" />Back to my profile
       </button>
       <p className="mt-4 text-[13px] font-semibold uppercase tracking-[0.22em] text-ink-soft">One last question</p>
       <h1 className="mt-3 font-serif text-[34px] leading-[1.1] tracking-[-0.02em]">What matters most to you?</h1>

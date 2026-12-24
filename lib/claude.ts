@@ -180,7 +180,7 @@ export function hasApiKey() {
   return Boolean(currentApiKey());
 }
 
-type Turn = { role: "user" | "assistant"; content: string };
+type Turn = { role: "user" | "assistant"; content: string | Anthropic.Beta.Messages.BetaContentBlockParam[] };
 
 export async function generateStructured<Schema extends z.ZodType>(opts: {
   system: string;
@@ -188,6 +188,11 @@ export async function generateStructured<Schema extends z.ZodType>(opts: {
   schema: Schema;
   effort: "low" | "medium" | "high";
   maxTokens?: number;
+  /**
+   * Give up on one attempt after this long and try again. Short calls normally finish in seconds,
+   * so a stalled request shouldn't hold everything up for the full two-minute default.
+   */
+  timeoutMs?: number;
 }): Promise<z.infer<Schema>> {
   if (!hasApiKey()) {
     throw new AiError(
@@ -210,7 +215,7 @@ export async function generateStructured<Schema extends z.ZodType>(opts: {
       ...(SUPPORTS_FALLBACK
         ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
         : {}),
-    });
+    }, opts.timeoutMs ? { timeout: opts.timeoutMs } : undefined);
 
   try {
     const response = await withFreshConnection(ask);

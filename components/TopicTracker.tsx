@@ -55,23 +55,3 @@ export function TopicTracker({ covered, current }: Props) {
     </ol>
   );
 }
-
-/** The pill under the orb naming the area of life the current question is about. */
-export function NowExploring({ current, allDone }: { current: Checkpoint | null; allDone: boolean }) {
-  if (allDone) {
-    return (
-      <p className="now-exploring fade-in" style={{ "--c1": "#f7c6d9", "--c2": "#b4e4cc" } as React.CSSProperties}>
-        <span className="now-dot" aria-hidden="true" />
-        All topics explored
-      </p>
-    );
-  }
-  if (!current) return null;
-  const [a, b] = TOPIC_COLORS[current];
-  return (
-    <p key={current} className="now-exploring fade-in" style={{ "--c1": a, "--c2": b } as React.CSSProperties}>
-      <span className="now-dot" aria-hidden="true" />
-      Now exploring <span className="opacity-50">·</span> <strong className="font-semibold">{CHECKPOINT_LABELS[current]}</strong>
-    </p>
-  );
-}

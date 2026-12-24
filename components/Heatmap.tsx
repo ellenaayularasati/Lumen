@@ -13,10 +13,12 @@ import {
   type Level,
   type RoadmapEntry,
 } from "@/lib/schemas";
-import { DEFAULT_AVATAR, type Avatar as AvatarData } from "@/lib/avatar";
-import { Avatar } from "./Avatar";
-import { ChevronIcon } from "./Icons";
+import { MATCH_DISCLAIMER, matchBand, matchFor, type Match } from "@/lib/match";
+import { MatchRing } from "./MatchRing";
+import { ProfilePhoto } from "./ProfilePhoto";
+import { ArrowLeftIcon, ChevronIcon, StarIcon, StarOutlineIcon, UserIcon } from "./Icons";
 import { LinkedInExplore } from "./LinkedInExplore";
+import { SavePlanSheet } from "./SavePlanSheet";
 import { SampleBanner } from "./ProfileReview";
 import { Sheet } from "./Sheet";
 
@@ -37,7 +39,7 @@ export function sortCareers(careers: Career[], first: Dimension | null, second: 
 
 // Colour is always paired with the word, so the map never relies on colour alone.
 const LEVEL_STYLE: Record<Level, string> = {
-  Strong: "bg-[#2f7d5b] text-white",
+  Strong: "bg-[#2f7d5b] text-[#fff]",
   Good: "bg-[#a9dfc2] text-[#103d2a]",
   Mixed: "bg-[#f8e7b5] text-[#5c4a12]",
   Low: "bg-[#f5c9d8] text-[#6d1c3a]",
@@ -48,9 +50,9 @@ const LEVEL_STYLE: Record<Level, string> = {
 const PRIORITY_TINT = {
   // Lavender, because no rating colour uses it (pink would clash with "Low").
   first: "linear-gradient(120deg, #e2d9fb, #c9bcf5)",
-  second: "linear-gradient(120deg, #a8d5f5, #b4e4cc)",
+  second: "linear-gradient(120deg, #d9edfc, #a8d5f5)",
   firstColumn: "linear-gradient(180deg, rgba(214,204,249,0.8), rgba(196,184,244,0.8))",
-  secondColumn: "linear-gradient(180deg, rgba(168,213,245,0.5), rgba(180,228,204,0.5))",
+  secondColumn: "linear-gradient(180deg, rgba(210,233,251,0.7), rgba(168,213,245,0.7))",
 };
 
 const LEVEL_MEANING: Record<Level, string> = {
@@ -61,7 +63,57 @@ const LEVEL_MEANING: Record<Level, string> = {
   Unknown: "Not enough to say yet",
 };
 
-const ROLE_TINTS = ["#f7c6d9", "#a8d5f5", "#b4e4cc", "#cfc2f7", "#fff3d6", "#a8d5f5", "#b4e4cc"];
+/** Top bar of the results: a label, the person's photo and name (opens their profile), and Start over. */
+export function ResultsHeader({
+  label,
+  sample = false,
+  user,
+  onProfile,
+  onReset,
+}: {
+  label: string;
+  sample?: boolean;
+  user: { username: string; photo: string | null } | null;
+  onProfile?: () => void;
+  onReset: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between px-1">
+      <p className="min-w-0 truncate text-[12px] font-semibold uppercase tracking-[0.18em] text-ink-soft sm:text-[13px] sm:tracking-[0.22em]">{label}</p>
+      <span className="flex items-center gap-1">
+        {!sample && onProfile && (
+          <button
+            onClick={onProfile}
+            className="btn-quiet !min-h-10 gap-2 !pl-1.5 !pr-3 !text-[13.5px]"
+            aria-label={user ? `Your profile: ${user.username}` : "Your profile"}
+          >
+            {user ? (
+              <>
+                <ProfilePhoto photo={user.photo} username={user.username} size={36} className="!ring-1" />
+                <span className="font-semibold">{user.username}</span>
+              </>
+            ) : (
+              <span className="flex items-center gap-1.5 pl-1.5 font-medium text-ink-soft">
+                <UserIcon width={16} height={16} className="shrink-0" />
+                Your profile
+              </span>
+            )}
+          </button>
+        )}
+        <button className="btn-quiet !min-h-9 whitespace-nowrap !px-3 !text-[13px] text-ink-soft" onClick={onReset}>
+          {sample ? (
+            <>
+              <ArrowLeftIcon width={15} height={15} className="mr-1 inline-block shrink-0 align-[-3px]" />
+              Back
+            </>
+          ) : (
+            "Start over"
+          )}
+        </button>
+      </span>
+    </div>
+  );
+}
 
 function LevelTile({ level, className = "" }: { level: Level; className?: string }) {
   return (
@@ -78,7 +130,7 @@ type Props = {
   sample: boolean;
   priority: Dimension | null;
   secondary?: Dimension | null;
-  user?: { username: string; avatar: AvatarData | null } | null;
+  user?: { username: string; photo: string | null } | null;
   onProfile?: () => void;
   onAdjust: () => void;
   onFeedback: () => void;
@@ -92,6 +144,12 @@ type Props = {
   onSavePlan?: () => void;
   /** A city the person already typed elsewhere, to pre-fill the LinkedIn job links. */
   jobLocation?: string;
+  /** Match % before "Refresh my matches", to show what moved. */
+  matchesBefore?: { title: string; percent: number | null }[] | null;
+  onDismissChanges?: () => void;
+  /** What they do for work now, shown under the summary with a way to change it. */
+  workNote?: string | null;
+  onChangeWork?: () => void;
 };
 
 const DIRECTION_LABEL = { stay: "Stay the course", adjust: "Adjust your course", pivot: "Time for a new direction" } as const;
@@ -114,6 +172,10 @@ export function Heatmap({
   onCheckin,
   onSavePlan,
   jobLocation = "",
+  matchesBefore = null,
+  onDismissChanges,
+  workNote = null,
+  onChangeWork,
 }: Props) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [askSave, setAskSave] = useState(false);
@@ -125,64 +187,57 @@ export function Heatmap({
 
   return (
     <main className="screen-enter mx-auto w-full max-w-[720px] px-4 pb-16 pt-8 sm:px-5">
-      <div className="flex items-center justify-between px-1">
-        <p className="text-[13px] font-semibold uppercase tracking-[0.22em] text-ink-soft">Your career map</p>
-        <span className="flex items-center gap-1">
-        {!sample && onProfile && (
-          <button
-            onClick={onProfile}
-            className="btn-quiet !min-h-10 gap-2 !pl-1.5 !pr-3 !text-[13.5px]"
-            aria-label={user ? `Your profile: ${user.username}. Edit` : "Create your profile"}
-          >
-            {user ? (
-              <>
-                <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-white/80">
-                  <Avatar avatar={user.avatar ?? DEFAULT_AVATAR} size={40} className="mt-2" title="" />
-                </span>
-                <span className="font-semibold">{user.username}</span>
-              </>
-            ) : (
-              <span className="pl-1.5 font-medium text-ink-soft">✦ Create your profile</span>
-            )}
-          </button>
-        )}
-        <button className="btn-quiet !min-h-9 !px-3 !text-[13px] text-ink-soft" onClick={onReset}>
-          {sample ? "← Back" : "Start over"}
-        </button>
-        </span>
-      </div>
+      <ResultsHeader label="Your career map" sample={sample} user={user} onProfile={onProfile} onReset={onReset} />
 
       <div className="px-1">
         {sample && <SampleBanner />}
         <h1 className="mt-4 font-serif text-[34px] leading-[1.1] tracking-[-0.02em]">Paths worth exploring</h1>
         <p className="mt-4 text-[17px] leading-relaxed text-ink-soft">{results.summary}</p>
+        {!sample && workNote && (
+          <p className="mt-3 text-[14px] text-ink-soft">
+            <span className="font-semibold text-ink">Your work now:</span> {workNote}
+            {onChangeWork && (
+              <>
+                {" · "}
+                <button onClick={onChangeWork} className="font-medium underline underline-offset-2 hover:text-ink">
+                  Change
+                </button>
+              </>
+            )}
+          </p>
+        )}
         {first && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <p
-              className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold text-ink"
+              className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold text-[#1d1d1f]"
               style={{ background: PRIORITY_TINT.first }}
             >
-              <span aria-hidden="true">★</span> Matters most: {DIMENSION_LABELS[first].short}
+              <StarIcon width={14} height={14} className="shrink-0" /> Matters most: {DIMENSION_LABELS[first].short}
             </p>
             {second && (
               <p
-                className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold text-ink"
+                className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold text-[#1d1d1f]"
                 style={{ background: PRIORITY_TINT.second }}
               >
-                <span aria-hidden="true">☆</span> Then: {DIMENSION_LABELS[second].short}
+                <StarOutlineIcon width={14} height={14} className="shrink-0" /> Then: {DIMENSION_LABELS[second].short}
               </p>
             )}
-            <p className="w-full px-1 text-[13px] text-ink-soft">
-              Sorted from best to weakest {DIMENSION_LABELS[first].short.toLowerCase()} fit
-              {second ? `, then ${DIMENSION_LABELS[second].short.toLowerCase()} fit` : ""}. Unknown ratings go last.
-            </p>
           </div>
         )}
       </div>
 
+      {!sample && matchesBefore && (
+        <MatchChanges
+          before={matchesBefore}
+          after={ordered.map(({ career }) => ({ title: career.title, percent: matchFor(career, first, second).percent }))}
+          roadmapCareer={roadmap?.career ?? null}
+          onDismiss={onDismissChanges}
+        />
+      )}
+
       {!sample && adaptation && (
-        <section className="mt-5 rounded-[26px] bg-aura-lavender/45 p-5" aria-labelledby="adapted">
-          <p id="adapted" className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#3d2f7a]">
+        <section className="mt-5 rounded-[26px] bg-sky-soft p-5" aria-labelledby="adapted">
+          <p id="adapted" className="text-[12px] font-semibold uppercase tracking-[0.16em] text-sky-ink">
             Updated after your check-in · {DIRECTION_LABEL[adaptation.direction]}
           </p>
           <p className="mt-2 text-[15.5px] font-medium leading-snug">{adaptation.summary}</p>
@@ -221,48 +276,61 @@ export function Heatmap({
         </button>
       )}
 
-      {/* Legend */}
-      <div className="glass mt-6 rounded-[22px] p-4" role="group" aria-label="What the ratings mean">
-        <ul className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
-          {LEVELS.map((level) => (
-            <li key={level} className="flex items-center gap-3 text-[13px] text-ink-soft">
-              <LevelTile level={level} className="!h-7 w-[68px] shrink-0" />
-              {LEVEL_MEANING[level]}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-[12.5px] leading-snug text-ink-soft">
-          Ratings are rough estimates of fit from your conversation. They are not scores, and not a prediction of success or of getting hired.
-        </p>
-      </div>
+      {/* Legend: folded away until they want it. */}
+      <details className="group mt-6 px-1">
+        <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 text-[14px] font-semibold text-ink-soft hover:text-ink [&::-webkit-details-marker]:hidden">
+          What do the colours mean?
+          <ChevronIcon width={16} height={16} className="shrink-0 rotate-90 transition-transform group-open:-rotate-90" />
+        </summary>
+        <div className="mt-2 pb-2" role="group" aria-label="What the ratings mean">
+          <ul className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+            {LEVELS.map((level) => (
+              <li key={level} className="flex items-center gap-3 text-[13px] text-ink-soft">
+                <LevelTile level={level} className="!h-7 w-[68px] shrink-0" />
+                {LEVEL_MEANING[level]}
+              </li>
+            ))}
+          </ul>
+          {first && (
+            <p className="mt-3 text-[12.5px] leading-snug text-ink-soft">
+              Sorted from best to weakest {DIMENSION_LABELS[first].short.toLowerCase()} fit
+              {second ? `, then ${DIMENSION_LABELS[second].short.toLowerCase()} fit` : ""}. Unknown ratings go last.
+            </p>
+          )}
+          <p className="mt-2 text-[12.5px] leading-snug text-ink-soft">
+            Ratings are rough estimates of fit from your conversation, not a prediction of success or of getting hired.
+          </p>
+          <p className="mt-2 text-[12.5px] leading-snug text-ink-soft">{MATCH_DISCLAIMER}</p>
+        </div>
+      </details>
 
       {/* Map */}
       <ol className="mt-4 flex flex-col gap-3" aria-label="Careers and how they fit">
-        {ordered.map(({ career, index }) => (
+        {ordered.map(({ career, index }) => {
+          const match = matchFor(career, first, second);
+          return (
           <li key={career.title}>
             <button
               onClick={() => setOpenIndex(index)}
               aria-haspopup="dialog"
               className="glass group relative w-full overflow-hidden rounded-[26px] p-4 text-left transition-transform duration-300 hover:-translate-y-0.5 sm:p-5"
             >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-10 -top-14 h-40 w-40 rounded-full opacity-70 blur-3xl"
-                style={{ background: ROLE_TINTS[index % ROLE_TINTS.length] }}
-              />
               <span className="relative flex items-start justify-between gap-3">
                 <span>
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-[19px] font-semibold tracking-[-0.015em]">{career.title}</span>
                     {career.less_obvious && (
-                      <span className="rounded-full bg-aura-lavender/70 px-2.5 py-0.5 text-[11px] font-semibold text-[#3d2f7a]">
+                      <span className="rounded-full bg-aura-sky/70 px-2.5 py-0.5 text-[11px] font-semibold text-sky-ink">
                         Less obvious
                       </span>
                     )}
                   </span>
                   <span className="mt-1 block text-[14px] leading-snug text-ink-soft">{career.one_liner}</span>
                 </span>
-                <ChevronIcon className="mt-1 shrink-0 text-ink-soft transition-transform group-hover:translate-x-0.5" />
+                <span className="flex items-start gap-1.5">
+                  <MatchRing percent={match.percent} />
+                  <ChevronIcon className="mt-5 shrink-0 text-ink-soft transition-transform group-hover:translate-x-0.5" />
+                </span>
               </span>
 
               <span className="relative mt-4 grid grid-cols-7 gap-1 sm:gap-1.5">
@@ -277,7 +345,7 @@ export function Heatmap({
                     >
                       <span
                         className={`text-center text-[10px] tracking-[-0.02em] sm:text-[12px] sm:tracking-normal ${
-                          isFirst ? "font-bold text-ink" : isSecond ? "font-semibold text-ink" : "font-medium text-ink-soft"
+                          isFirst ? "font-bold text-[#1d1d1f]" : isSecond ? "font-semibold text-[#1d1d1f]" : "font-medium text-ink-soft"
                         }`}
                         aria-hidden="true"
                       >
@@ -296,7 +364,8 @@ export function Heatmap({
               </span>
             </button>
           </li>
-        ))}
+          );
+        })}
       </ol>
 
       <p className="mt-5 px-1 text-[13px] leading-relaxed text-ink-soft">
@@ -309,10 +378,11 @@ export function Heatmap({
             Keep going
           </h2>
           <p className="mt-1 px-1 text-[13.5px] text-ink-soft">Tap any path above to plan your route to it.</p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className={`mt-3 grid gap-2 ${roadmap ? "" : "sm:grid-cols-2"}`}>
             {[
               { title: "Compare job offers", text: "See which one gives you a better life, not just a bigger salary.", action: onSimulator },
-              { title: "Something changed?", text: "Update your map and plan, keeping what you've learned.", action: onCheckin },
+              // With a roadmap, this lives under the roadmap instead.
+              ...(roadmap ? [] : [{ title: "Something changed?", text: "Update your map and plan, keeping what you've learned.", action: onCheckin }]),
             ].map((tool) => (
               <button
                 key={tool.title}
@@ -342,12 +412,10 @@ export function Heatmap({
         </section>
       )}
 
-      <ResearchNote />
-
       {sample ? (
         <div className="mt-7 flex">
           <button className="btn-primary flex-1" onClick={onReset}>
-            ← Back
+            <ArrowLeftIcon width={15} height={15} className="inline-block shrink-0 align-[-3px] mr-1" />Back
           </button>
         </div>
       ) : (
@@ -361,43 +429,27 @@ export function Heatmap({
         </div>
       )}
 
+      <ResearchFooter />
+
       {askSave && onSavePlan && (
-        <Sheet title="Save your plan?" onClose={() => setAskSave(false)}>
-          <p className="text-[15.5px] leading-relaxed text-ink-soft">
-            Download your career map, roadmap and comparisons as a file, so you can pick up where you left off later, on
-            any device.
-            {user ? (
-              <> It will be named after you, {user.username}.</>
-            ) : (
-              <> First you&rsquo;ll pick a username and avatar to put on it.</>
-            )}
-          </p>
-          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-            <button
-              className="btn-primary flex-1"
-              onClick={() => {
-                setAskSave(false);
-                onSavePlan();
-              }}
-            >
-              Yes, save my plan
-            </button>
-            <button
-              className="btn-quiet glass flex-1 !min-h-[52px]"
-              onClick={() => {
-                setAskSave(false);
-                onFeedback();
-              }}
-            >
-              No thanks
-            </button>
-          </div>
-        </Sheet>
+        <SavePlanSheet
+          user={user}
+          onSave={() => {
+            setAskSave(false);
+            onSavePlan();
+          }}
+          onSkip={() => {
+            setAskSave(false);
+            onFeedback();
+          }}
+          onClose={() => setAskSave(false)}
+        />
       )}
 
       {open && (
         <RoleDetail
           career={open}
+          match={matchFor(open, first, second)}
           onClose={() => setOpenIndex(null)}
           onPlan={!sample && onPlan ? () => onPlan(open.title) : undefined}
           sample={sample}
@@ -410,12 +462,14 @@ export function Heatmap({
 
 function RoleDetail({
   career,
+  match,
   onClose,
   onPlan,
   sample,
   jobLocation,
 }: {
   career: Career;
+  match: Match;
   onClose: () => void;
   onPlan?: () => void;
   sample: boolean;
@@ -424,6 +478,7 @@ function RoleDetail({
   return (
     <Sheet title={career.title} onClose={onClose} wide>
       <p className="text-[15.5px] leading-relaxed text-ink-soft">{career.one_liner}</p>
+      <MatchExplainer match={match} />
       {onPlan && (
         <button className="btn-primary mt-4 w-full" onClick={onPlan}>
           Plan my path to this career
@@ -459,7 +514,7 @@ function RoleDetail({
           <h3 className="mt-7 text-[12px] font-semibold uppercase tracking-[0.16em] text-ink-soft">Skills to explore</h3>
           <ul className="mt-3 flex flex-wrap gap-2">
             {career.skills_to_explore.map((skill) => (
-              <li key={skill} className="rounded-full bg-aura-sky/45 px-3 py-1.5 text-[13.5px] font-medium text-[#12405f]">
+              <li key={skill} className="rounded-full bg-aura-sky/45 px-3 py-1.5 text-[13.5px] font-medium text-sky-ink">
                 {skill}
               </li>
             ))}
@@ -481,12 +536,47 @@ function RoleDetail({
         </>
       )}
 
-      <LinkedInExplore key={career.title} career={career} defaultLocation={jobLocation} canDraft={!sample} />
+      <LinkedInExplore key={career.title} career={career} defaultLocation={jobLocation} />
 
       <p className="mt-7 text-[12.5px] leading-relaxed text-ink-soft">
         Income, workload and environment for this role vary by employer, region and seniority. Treat this as a starting point to explore, not a verdict.
       </p>
     </Sheet>
+  );
+}
+
+/** The match % with its working shown, so nobody reads it as a hiring probability. */
+export function MatchExplainer({ match }: { match: Match }) {
+  return (
+    <details className="group mt-4 rounded-2xl bg-black/[0.035] px-4 py-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+        <MatchRing percent={match.percent} size={64} showBand={false} />
+        <span className="min-w-0 flex-1">
+          <span className="text-[16px] font-semibold">{matchBand(match.percent)}</span>
+          <span className="block text-[12.5px] text-ink-soft">
+            Based on {match.rated} of {match.total} areas
+            {match.rated < match.total ? ` (${match.total - match.rated} still unknown)` : ""}. How is this worked out?
+          </span>
+        </span>
+        <ChevronIcon className="shrink-0 text-ink-soft transition-transform group-open:rotate-90" />
+      </summary>
+      <p className="mt-3 text-[13px] leading-snug text-ink-soft">
+        Each area scores Strong 100, Good 75, Mixed 45, Low 15. What matters most to you counts double and your second
+        priority counts one and a half times. Unknown areas are left out. The average is rounded to the nearest 5.
+      </p>
+      <ul className="mt-2 flex flex-wrap gap-1.5">
+        {match.parts.map((p) => (
+          <li key={p.dimension} className="rounded-full bg-white/75 px-2.5 py-1 text-[12px]">
+            <span className="font-semibold">{DIMENSION_LABELS[p.dimension].short}</span> {p.level}
+            {p.weight > 1 ? <span className="text-ink-soft"> ×{p.weight}</span> : null}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-[12.5px] leading-snug text-ink-soft">
+        This is not your chance of being hired or accepted. That depends on things Lumen can&rsquo;t see, like the
+        employer, the competition and your applications.
+      </p>
+    </details>
   );
 }
 
@@ -504,41 +594,123 @@ function DetailList({ title, items }: { title: string; items: string[] }) {
   );
 }
 
-/** Where the seven kinds of fit come from. Honest about what is and isn't research-backed. */
-function ResearchNote() {
+/** Small print at the bottom of the map, linking to where the seven kinds of fit come from. */
+function ResearchFooter() {
+  const [open, setOpen] = useState(false);
   return (
-    <details className="glass group mt-6 rounded-[22px] px-5 py-4">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-semibold">
-        <span>
-          <span aria-hidden="true">📚</span> The research behind your map
-        </span>
-        <ChevronIcon className="shrink-0 text-ink-soft transition-transform group-open:rotate-90" />
-      </summary>
-      <p className="mt-3 text-[14px] leading-relaxed text-ink-soft">
-        Lumen&rsquo;s seven kinds of fit draw on decades of published research in career psychology. Studies have found
-        that people tend to be more satisfied and more likely to stay in work that matches their interests, abilities,
-        values and preferred environment, not just their skills or pay.
+    <footer className="mt-10 border-t border-ink/10 px-1 pt-4 text-center text-[11.5px] leading-relaxed text-ink-soft">
+      <p>
+        Lumen&rsquo;s seven kinds of fit draw on published career research.{" "}
+        <button onClick={() => setOpen(true)} className="font-medium underline underline-offset-2 hover:text-ink" aria-haspopup="dialog">
+          See the research
+        </button>
       </p>
-      <ul className="mt-3 flex flex-col gap-2 text-[13px] leading-snug text-ink-soft">
-        <li>
-          <span className="font-semibold text-ink">Interests and work environments:</span> Holland, J. L. (1997).{" "}
-          <em>Making Vocational Choices</em> (3rd ed.). Psychological Assessment Resources.
-        </li>
-        <li>
-          <span className="font-semibold text-ink">Fit between people and their work:</span> Kristof-Brown, A. L.,
-          Zimmerman, R. D., &amp; Johnson, E. C. (2005). Consequences of individuals&rsquo; fit at work: A meta-analysis.{" "}
-          <em>Personnel Psychology, 58</em>(2), 281&ndash;342.
-        </li>
-        <li>
-          <span className="font-semibold text-ink">Confidence, goals and career choice:</span> Lent, R. W., Brown, S. D.,
-          &amp; Hackett, G. (1994). Toward a unifying social cognitive theory of career and academic interest, choice,
-          and performance. <em>Journal of Vocational Behavior, 45</em>(1), 79&ndash;122.
-        </li>
+      <p className="mt-1">Lumen is a student prototype for exploring careers, not a validated assessment.</p>
+      {open && (
+        <Sheet title="The research behind your map" onClose={() => setOpen(false)}>
+          <div className="text-left">
+          <p className="text-[14px] leading-relaxed text-ink-soft">
+            Lumen&rsquo;s seven kinds of fit draw on decades of published research in career psychology. Studies have found
+            that people tend to be more satisfied and more likely to stay in work that matches their interests, abilities,
+            values and preferred environment, not just their skills or pay.
+          </p>
+          <ul className="mt-3 flex flex-col gap-2 text-[13px] leading-snug text-ink-soft">
+            <li>
+              <span className="font-semibold text-ink">Interests and work environments:</span> Holland, J. L. (1997).{" "}
+              <em>Making Vocational Choices</em> (3rd ed.). Psychological Assessment Resources.
+            </li>
+            <li>
+              <span className="font-semibold text-ink">Fit between people and their work:</span> Kristof-Brown, A. L.,
+              Zimmerman, R. D., &amp; Johnson, E. C. (2005). Consequences of individuals&rsquo; fit at work: A meta-analysis.{" "}
+              <em>Personnel Psychology, 58</em>(2), 281&ndash;342.
+            </li>
+            <li>
+              <span className="font-semibold text-ink">Confidence, goals and career choice:</span> Lent, R. W., Brown, S. D.,
+              &amp; Hackett, G. (1994). Toward a unifying social cognitive theory of career and academic interest, choice,
+              and performance. <em>Journal of Vocational Behavior, 45</em>(1), 79&ndash;122.
+            </li>
+          </ul>
+          <p className="mt-3 text-[12.5px] leading-snug text-ink-soft">
+            Lumen is a student prototype. It uses these ideas but hasn&rsquo;t been scientifically validated itself, and it
+            isn&rsquo;t endorsed by these authors or publishers. Treat your map as a starting point for exploring.
+          </p>
+          </div>
+        </Sheet>
+      )}
+    </footer>
+  );
+}
+
+/**
+ * After "Refresh my matches": how each match changed. Careers are matched by title, so a career
+ * the AI renamed shows as new (and the old name as no longer on the map).
+ */
+function MatchChanges({
+  before,
+  after,
+  roadmapCareer,
+  onDismiss,
+}: {
+  before: { title: string; percent: number | null }[];
+  after: { title: string; percent: number | null }[];
+  roadmapCareer: string | null;
+  onDismiss?: () => void;
+}) {
+  const norm = (t: string) => t.trim().toLowerCase();
+  const old = new Map(before.map((b) => [norm(b.title), b.percent]));
+  const now = new Set(after.map((a) => norm(a.title)));
+  const rows = [...after]
+    .sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1))
+    .map((a) => ({ ...a, was: old.has(norm(a.title)) ? (old.get(norm(a.title)) ?? null) : undefined }));
+  const dropped = before.filter((b) => !now.has(norm(b.title)));
+  const roadmapRank = roadmapCareer ? rows.findIndex((r) => norm(r.title) === norm(roadmapCareer)) : -1;
+  const changed = rows.some((r) => r.was === undefined || r.was !== r.percent) || dropped.length > 0;
+
+  return (
+    <section className="mt-5 rounded-[26px] bg-sky-soft p-5" aria-labelledby="match-changes">
+      <div className="flex items-start justify-between gap-3">
+        <h2 id="match-changes" className="text-[17px] font-semibold tracking-[-0.01em]">
+          {changed ? "Your matches after your progress" : "Your matches stayed the same"}
+        </h2>
+        {onDismiss && (
+          <button onClick={onDismiss} className="shrink-0 text-[13px] font-medium text-ink-soft underline underline-offset-2">
+            Got it
+          </button>
+        )}
+      </div>
+      {roadmapCareer && (
+        <p className="mt-1 text-[14px] leading-snug text-ink-soft">
+          {roadmapRank >= 0
+            ? `Your roadmap career, ${roadmapCareer}, is now your #${roadmapRank + 1} match.`
+            : `Your roadmap career, ${roadmapCareer}, is no longer on your map. Look at the new matches below.`}
+        </p>
+      )}
+      <ul className="mt-3 flex flex-col gap-1.5">
+        {rows.map((r) => {
+          const delta = r.was !== undefined && r.was !== null && r.percent !== null ? r.percent - r.was : null;
+          return (
+            <li key={r.title} className="flex items-center justify-between gap-3 rounded-2xl bg-white/70 px-3.5 py-2.5 text-[14px]">
+              <span className="min-w-0 font-medium leading-snug">{r.title}</span>
+              <span className="shrink-0 text-[13px] font-semibold tabular-nums">
+                {r.was === undefined ? (
+                  <span className="rounded-full bg-mint-soft px-2 py-0.5 text-mint-ink">New · {r.percent ?? "?"}%</span>
+                ) : delta === null || delta === 0 ? (
+                  <span className="text-ink-soft">{r.percent ?? "?"}% · same</span>
+                ) : (
+                  <span className={delta > 0 ? "text-success" : "text-danger"}>
+                    {r.was}% → {r.percent}% {delta > 0 ? "▲" : "▼"}
+                  </span>
+                )}
+              </span>
+            </li>
+          );
+        })}
       </ul>
-      <p className="mt-3 text-[12.5px] leading-snug text-ink-soft">
-        Lumen is a student prototype. It uses these ideas but hasn&rsquo;t been scientifically validated itself, and it
-        isn&rsquo;t endorsed by these authors or publishers. Treat your map as a starting point for exploring.
-      </p>
-    </details>
+      {dropped.length > 0 && (
+        <p className="mt-3 text-[13px] leading-snug text-ink-soft">
+          No longer on your map: {dropped.map((d) => d.title).join(", ")}.
+        </p>
+      )}
+    </section>
   );
 }

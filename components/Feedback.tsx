@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ArrowLeftIcon } from "./Icons";
 
 const QUESTIONS = [
   { id: "useful", label: "Was this useful?" },
@@ -30,7 +31,7 @@ export function Feedback({ onBack, onFinish }: { onBack: () => void; onFinish: (
   return (
     <main className="screen-enter mx-auto flex min-h-dvh w-full max-w-[520px] flex-col px-6 pb-8 pt-8">
       <button className="btn-quiet -ml-3 self-start !min-h-9 !px-3 !text-[13px] text-ink-soft" onClick={onBack}>
-        ← Back to my map
+        <ArrowLeftIcon width={15} height={15} className="inline-block shrink-0 align-[-3px] mr-1" />Back to my map
       </button>
       <h1 className="mt-4 font-serif text-[34px] leading-[1.1] tracking-[-0.02em]">Before you go</h1>
       <p className="mt-3 text-[16px] text-ink-soft">Four quick questions. Your answers stay on this screen unless you copy them.</p>

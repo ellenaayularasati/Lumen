@@ -15,8 +15,17 @@ import {
   SUGGESTIONS,
   sliderItem,
   sliderValue,
+  NO_PREFERENCE_EVIDENCE,
+  NO_PREFERENCE_LABEL,
+  REQUIRED_SECTIONS,
+  isNoPreference,
+  sectionAnswered,
 } from "@/lib/profileSuggestions";
-import { CloseIcon, PlusIcon } from "./Icons";
+import { CheckIcon, CloseIcon, CoinsIcon, LeafIcon, PlusIcon } from "./Icons";
+import { useRef, useState } from "react";
+import type { LinkedIn } from "@/lib/schemas";
+import { mergeLinkedIn, removeLinkedIn } from "@/lib/linkedinImport";
+import { LinkedInImport, linkedinSummary } from "./LinkedInImport";
 
 /** Aura pastel per section, so the chips match the rest of the app. */
 const SECTION_TINT: Partial<Record<ProfileSection, string>> = {
@@ -43,6 +52,9 @@ type Props = {
   onContinue: () => void;
   onBackToChat?: () => void;
   onReset: () => void;
+  linkedin?: LinkedIn | null;
+  /** Saves the LinkedIn data and the profile with it merged in (or taken out). */
+  onLinkedIn?: (data: LinkedIn | null, profile: Profile) => void;
 };
 
 export function ProfileReview({
@@ -55,8 +67,25 @@ export function ProfileReview({
   onContinue,
   onBackToChat,
   onReset,
+  linkedin = null,
+  onLinkedIn,
 }: Props) {
-  const setSection = (section: ProfileSection, items: ProfileItem[]) => onChange({ ...profile, [section]: items });
+  const [linkedinOpen, setLinkedinOpen] = useState(false);
+  // Anything else they add replaces "no preference", so the two never sit together.
+  const setSection = (section: ProfileSection, items: ProfileItem[]) => {
+    const real = items.filter((it) => !isNoPreference(it));
+    onChange({ ...profile, [section]: real.length > 0 ? real : items });
+  };
+  const missing = REQUIRED_SECTIONS.filter((section) => !sectionAnswered(profile, section));
+  const [flagged, setFlagged] = useState(false);
+  const sectionRefs = useRef<Partial<Record<ProfileSection, HTMLElement | null>>>({});
+  const tryContinue = () => {
+    if (missing.length === 0) return onContinue();
+    setFlagged(true);
+    const first = sectionRefs.current[missing[0]];
+    first?.scrollIntoView({ behavior: "smooth", block: "center" });
+    first?.querySelector<HTMLElement>("button.chip, button")?.focus({ preventScroll: true });
+  };
 
   return (
     <main className="screen-enter mx-auto w-full max-w-[640px] px-5 pb-36 pt-8">
@@ -75,13 +104,51 @@ export function ProfileReview({
         Edit anything that&rsquo;s off, remove what doesn&rsquo;t fit, or add what&rsquo;s missing. Your changes shape the career map.
       </p>
 
+      {onLinkedIn && !sample && (
+        <button
+          onClick={() => setLinkedinOpen(true)}
+          aria-haspopup="dialog"
+          className="glass mt-5 flex w-full items-center justify-between gap-3 rounded-[22px] px-4 py-3.5 text-left transition-transform hover:-translate-y-0.5"
+        >
+          <span>
+            <span className="block text-[15px] font-semibold">
+              {linkedin ? <><CheckIcon width={16} height={16} className="inline-block align-[-3px] mr-1" />Added from your LinkedIn</> : "Add your studies, jobs and certificates from LinkedIn"}
+            </span>
+            <span className="block text-[13px] text-ink-soft">
+              {linkedin ? linkedinSummary(linkedin) : "Upload your LinkedIn PDF instead of typing it all out."}
+            </span>
+          </span>
+          <span className="shrink-0 text-[13px] font-medium text-ink-soft underline underline-offset-2">
+            {linkedin ? "View" : "Upload"}
+          </span>
+        </button>
+      )}
+      {linkedinOpen && onLinkedIn && (
+        <LinkedInImport
+          current={linkedin}
+          onImported={(data) => onLinkedIn(data, mergeLinkedIn(removeLinkedIn(profile), data))}
+          onRemove={() => onLinkedIn(null, removeLinkedIn(profile))}
+          onClose={() => setLinkedinOpen(false)}
+        />
+      )}
+
       <div className="mt-7 flex flex-col gap-4">
         {PROFILE_SECTIONS.map((section) => {
           const items = profile[section];
           if (section === "constraints" && items.length === 0) return null;
           const label = PROFILE_SECTION_LABELS[section];
-          const listed = items.filter((it) => sliderValue(it.evidence) === null);
+          const listed = items.filter((it) => sliderValue(it.evidence) === null && !isNoPreference(it));
           const suggestions = SUGGESTIONS[section];
+          const noPrefLabel = NO_PREFERENCE_LABEL[section];
+          const noPrefOn = items.some(isNoPreference);
+          const needsAnswer = flagged && missing.includes(section);
+          const toggleNoPreference = () =>
+            onChange({
+              ...profile,
+              [section]: noPrefOn
+                ? []
+                : [{ value: noPrefLabel ?? "No preference right now", evidence: NO_PREFERENCE_EVIDENCE, confidence: "high" }],
+            });
           const toggleChip = (chip: string) =>
             setSection(
               section,
@@ -90,7 +157,15 @@ export function ProfileReview({
                 : [...items, { value: chip, evidence: PICKED_BY_YOU, confidence: "high" }],
             );
           return (
-            <section key={section} className="glass rounded-[26px] p-5" aria-labelledby={`sec-${section}`}>
+            <section
+              key={section}
+              ref={(el) => {
+                sectionRefs.current[section] = el;
+              }}
+              className={`glass rounded-[26px] p-5 transition-shadow ${needsAnswer ? "!ring-2 !ring-danger/70" : ""}`}
+              aria-labelledby={`sec-${section}`}
+              aria-describedby={needsAnswer ? `need-${section}` : undefined}
+            >
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                 <h2 id={`sec-${section}`} className="text-[17px] font-semibold tracking-[-0.01em]">
                   {label.title}
@@ -98,14 +173,14 @@ export function ProfileReview({
                 <span className="shrink-0 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-soft">{label.hint}</span>
               </div>
 
-              {listed.length === 0 && !(section === "financial_priorities" && listed.length < items.length) && (
+              {listed.length === 0 && !noPrefOn && !(section === "financial_priorities" && listed.length < items.length) && (
                   <p className="mt-3 text-[14px] text-ink-soft">
                     {suggestions ? "Not discussed yet. Tap any that fit you below, or add your own." : "Not discussed yet."}
                   </p>
                 )}
 
               <ul className="mt-3 flex flex-col gap-2 empty:hidden">
-                {items.map((item, i) => sliderValue(item.evidence) !== null ? null : (
+                {items.map((item, i) => sliderValue(item.evidence) !== null || isNoPreference(item) ? null : (
                   <li key={i} className="flex items-start gap-2 rounded-2xl bg-white/70 px-3.5 py-2.5">
                     <div className="min-w-0 flex-1">
                       <input
@@ -183,7 +258,7 @@ export function ProfileReview({
                 />
               )}
 
-              {suggestions && (
+              {suggestions && !noPrefOn && (
                 <div className="mt-4 border-t border-ink/8 pt-4">
                   <p className="text-[12.5px] font-medium text-ink-soft">
                     {section === "financial_priorities" ? "Anything else that matters?" : "Common ones. Tap any that fit you:"}
@@ -200,7 +275,7 @@ export function ProfileReview({
                             className="chip"
                             style={{ "--tint": SECTION_TINT[section] ?? "#cfc2f7" } as React.CSSProperties}
                           >
-                            {on ? "✓ " : "+ "}
+                            {on ? <CheckIcon width={14} height={14} className="mr-1 shrink-0" /> : <PlusIcon width={14} height={14} className="mr-1 shrink-0" />}
                             {chip}
                           </button>
                         </li>
@@ -208,6 +283,27 @@ export function ProfileReview({
                     })}
                   </ul>
                 </div>
+              )}
+
+              {noPrefLabel && (
+                <div className={`flex flex-wrap items-center gap-2 ${suggestions && !noPrefOn ? "mt-3" : "mt-4 border-t border-ink/8 pt-4"}`}>
+                  {!noPrefOn && <span className="text-[12.5px] font-medium text-ink-soft">Don&rsquo;t know yet?</span>}
+                  <button
+                    type="button"
+                    aria-pressed={noPrefOn}
+                    onClick={toggleNoPreference}
+                    className="chip"
+                    style={{ "--tint": "#e4e4e8" } as React.CSSProperties}
+                  >
+                    {noPrefOn ? <CheckIcon width={14} height={14} className="mr-1 shrink-0" /> : null}
+                    {noPrefLabel}
+                  </button>
+                </div>
+              )}
+              {needsAnswer && (
+                <p id={`need-${section}`} role="alert" className="mt-3 text-[13.5px] font-medium text-danger">
+                  Pick at least one, or choose &ldquo;{noPrefLabel}&rdquo;.
+                </p>
               )}
             </section>
           );
@@ -241,15 +337,17 @@ export function ProfileReview({
         </section>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-10 flex justify-center px-5 pb-5 pt-10 [background:linear-gradient(to_top,rgba(246,244,251,0.95)_55%,transparent)]">
+      <div className="review-footer fixed inset-x-0 bottom-0 z-10 flex justify-center px-5 pb-5 pt-10">
         <div className="flex w-full max-w-[640px] items-center gap-2">
           {onBackToChat && (
             <button className="btn-quiet text-ink-soft" onClick={onBackToChat}>
               Back to chat
             </button>
           )}
-          <button className="btn-primary flex-1" onClick={onContinue}>
-            Continue
+          <button className="btn-primary flex-1" aria-disabled={missing.length > 0} onClick={tryContinue}>
+            {missing.length > 0
+              ? `Answer ${missing.length} more section${missing.length === 1 ? "" : "s"}`
+              : "Continue"}
           </button>
         </div>
       </div>
@@ -259,7 +357,7 @@ export function ProfileReview({
 
 export function SampleBanner() {
   return (
-    <p role="note" className="mt-4 rounded-2xl bg-aura-cream px-4 py-3 text-[13.5px] leading-snug text-[#5c4a12]">
+    <p role="note" className="mt-4 rounded-2xl bg-aura-cream px-4 py-3 text-[13.5px] leading-snug text-cream-ink">
       <strong>Sample data.</strong> This is a made-up student, not based on anything you said. Start a conversation to get your own.
     </p>
   );
@@ -273,8 +371,8 @@ function PayFreedomSlider({ value, onChange }: { value: number | null; onChange:
       </label>
       <p className="text-[13px] text-ink-soft">Slide towards whichever matters more to you.</p>
       <div className="mt-4 flex items-center gap-3">
-        <span className="w-[56px] text-[13px] font-semibold" aria-hidden="true">
-          💰 Pay
+        <span className="flex w-[56px] items-center gap-1 text-[13px] font-semibold" aria-hidden="true">
+          <CoinsIcon width={15} height={15} className="shrink-0" />Pay
         </span>
         <div className="relative flex-1">
           <input
@@ -298,8 +396,8 @@ function PayFreedomSlider({ value, onChange }: { value: number | null; onChange:
             ))}
           </div>
         </div>
-        <span className="w-[76px] text-right text-[13px] font-semibold" aria-hidden="true">
-          Freedom 🌿
+        <span className="flex w-[76px] items-center justify-end gap-1 text-[13px] font-semibold" aria-hidden="true">
+          Freedom<LeafIcon width={15} height={15} className="shrink-0" />
         </span>
       </div>
       <p className="mt-3 min-h-[40px] text-[14.5px] leading-snug" aria-live="polite">

@@ -14,7 +14,7 @@ import {
   type SimulatorState,
 } from "@/lib/schemas";
 import { Choice } from "./Choice";
-import { ChevronIcon, CloseIcon, PlusIcon } from "./Icons";
+import { ArrowLeftIcon, CheckIcon, ChevronIcon, CloseIcon, PlusIcon } from "./Icons";
 
 const LETTERS = ["A", "B", "C"];
 
@@ -84,7 +84,7 @@ export function Simulator({ state, careers, onChange, onBack }: Props) {
     <main className="screen-enter mx-auto w-full max-w-[860px] px-4 pb-16 pt-8 sm:px-5">
       <div className="mx-auto max-w-[640px]">
         <button className="btn-quiet -ml-3 !min-h-9 !px-3 !text-[13px] text-ink-soft" onClick={onBack}>
-          ← My career map
+          <ArrowLeftIcon width={15} height={15} className="inline-block shrink-0 align-[-3px] mr-1" />My career map
         </button>
         <p className="mt-4 text-[13px] font-semibold uppercase tracking-[0.22em] text-ink-soft">Lifestyle simulator</p>
         <h1 className="mt-3 font-serif text-[34px] leading-[1.1] tracking-[-0.02em]">Which opportunity gives you a better life?</h1>
@@ -207,9 +207,9 @@ export function Simulator({ state, careers, onChange, onBack }: Props) {
                   {options.map((option, i) => {
                     const best = winners.includes(i);
                     return (
-                      <td key={i} className={`rounded-xl px-2.5 py-2 ${best ? "bg-[#c9ecd9] text-[#103d2a]" : "bg-white/60"}`}>
+                      <td key={i} className={`rounded-xl px-2.5 py-2 ${best ? "bg-mint-soft text-mint-ink" : "bg-white/60"}`}>
                         {cellText(factor, option, leftovers[i], hours[i], currency)}
-                        {best && <span className="block text-[11.5px] font-semibold">✓ Better</span>}
+                        {best && <span className="flex items-center gap-0.5 text-[11.5px] font-semibold"><CheckIcon width={13} height={13} className="shrink-0" />Better</span>}
                       </td>
                     );
                   })}
@@ -220,14 +220,14 @@ export function Simulator({ state, careers, onChange, onBack }: Props) {
         </section>
 
         {/* Overall */}
-        <section className="mt-3 rounded-[26px] bg-ink p-5 text-white" aria-labelledby="overall" aria-live="polite">
-          <h2 id="overall" className="text-[12px] font-semibold uppercase tracking-[0.16em] text-white/60">
+        <section className="mt-3 rounded-[26px] bg-feature p-5 text-on-feature" aria-labelledby="overall" aria-live="polite">
+          <h2 id="overall" className="text-[12px] font-semibold uppercase tracking-[0.16em] text-on-feature/60">
             Overall, for you
           </h2>
           <p className="mt-2 font-serif text-[26px] leading-tight">{overallHeadline(result, name)}</p>
-          <p className="mt-2 text-[14.5px] leading-relaxed text-white/75">{overallReason(result, name, weights)}</p>
+          <p className="mt-2 text-[14.5px] leading-relaxed text-on-feature/75">{overallReason(result, name, weights)}</p>
           {result.missing.length > 0 && (
-            <p className="mt-2 text-[13px] text-white/55">
+            <p className="mt-2 text-[13px] text-on-feature/55">
               Not compared yet: {result.missing.map((f) => FACTOR_LABELS[f].title.toLowerCase()).join(", ")}. Fill these in for
               every option to include them.
             </p>
@@ -685,7 +685,7 @@ function Hint({
       {showAction && (
         <>
           {" "}
-          <button type="button" onClick={onEstimate} className="font-semibold text-[#4a63d6] underline underline-offset-2">
+          <button type="button" onClick={onEstimate} className="font-semibold text-link underline underline-offset-2">
             {status.status === "error" || status.status === "unknown" ? "Try again" : action}
           </button>
         </>
@@ -893,7 +893,7 @@ function SuggestInput({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(item)}
               onMouseEnter={() => setActive(i)}
-              className={`cursor-pointer px-3.5 py-2 ${i === active ? "bg-[#eef1ff]" : ""}`}
+              className={`cursor-pointer px-3.5 py-2 ${i === active ? "bg-lavender-soft" : ""}`}
             >
               <span className="block text-[14.5px] font-semibold">{item.title}</span>
               {item.detail && <span className="block text-[12px] text-ink-soft">{item.detail}</span>}

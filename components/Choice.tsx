@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckIcon, PlusIcon } from "./Icons";
+
 /** Pill-shaped choices. Single choice behaves as a radio group, multiple as checkboxes. */
 export function Choice<T extends string | number>({
   name,
@@ -77,7 +79,7 @@ export function MultiChoice<T extends string>({
                 }
                 className="sr-only"
               />
-              <span aria-hidden="true">{selected ? "✓" : "+"}</span>
+              {selected ? <CheckIcon width={14} height={14} className="shrink-0" /> : <PlusIcon width={14} height={14} className="shrink-0" />}
               {option.label}
             </label>
           );

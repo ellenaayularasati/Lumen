@@ -1,4 +1,4 @@
-import type { CareerResults, Profile } from "./schemas";
+import type { CareerResults, Education, Profile, StudyEntry } from "./schemas";
 
 // Fictional sample data for "See a sample first". Always shown with a
 // "Sample data" banner; never presented as the participant's own results.
@@ -170,4 +170,117 @@ export const SAMPLE_RESULTS: CareerResults = {
       uncertainties: ["Whether you'd enjoy the analysis side"],
     },
   ],
+};
+
+/** The sample student's studies: still at school, so the majors view shows what they could study. */
+export const SAMPLE_EDUCATION: Education = { stage: "high_school", field: "" };
+
+/** Fictional majors for the sample student, shown in the sample's Majors tab. Never generated from the participant. */
+export const SAMPLE_STUDY: StudyEntry = {
+  basedOn: "sample",
+  createdAt: 0,
+  plan: {
+    intro:
+      "These majors each build a different side of what this student enjoys: turning ideas into events, bringing people together and explaining things clearly. Some lean practical, others towards understanding people.",
+    paths: [
+      {
+        name: "Event and Hospitality Management",
+        kind: "major",
+        why_fit:
+          "They organised a 120-person club event and loved the final-week push, so a degree built around planning and running real events fits what they already enjoy.",
+        leads_to: ["Event & Experience Producer", "Programme Coordinator (non-profit)"],
+        what_its_like:
+          "Practical and project-based, with group work, planning real or simulated events, and some budgeting and business modules.",
+        less_obvious: false,
+        ratings: {
+          interest: { level: "Strong", reason: "Planning events is what they enjoyed most." },
+          skills: { level: "Good", reason: "They've already led a volunteer team." },
+          values: { level: "Strong", reason: "They'd see the effect on people directly." },
+        },
+        courses: [
+          { name: "Introduction to Event Management", about: "How events are planned from concept to the day itself." },
+          { name: "Event Logistics and Operations", about: "Venues, suppliers, schedules and contingency plans." },
+          { name: "Budgeting for Events", about: "Costing an event and keeping spending on track." },
+        ],
+      },
+      {
+        name: "Communication and Media",
+        kind: "major",
+        why_fit:
+          "They explain things simply and made the event's posters and social posts, which this major builds on with writing, design and storytelling.",
+        leads_to: ["Brand & Content Marketer", "Community Manager"],
+        what_its_like: "A mix of writing, presenting and making content, with plenty of group projects and feedback.",
+        less_obvious: false,
+        ratings: {
+          interest: { level: "Good", reason: "They enjoyed making the event's promotional material." },
+          skills: { level: "Good", reason: "Friends ask them to explain course material." },
+          values: { level: "Good", reason: "Room to be creative is something they want." },
+        },
+        courses: [
+          { name: "Media Writing", about: "Writing clearly for different audiences and formats." },
+          { name: "Visual Communication", about: "Basics of layout, images and design for social media and print." },
+          { name: "Public Speaking", about: "Planning and giving talks with confidence." },
+        ],
+      },
+      {
+        name: "Psychology",
+        kind: "major",
+        why_fit:
+          "They care about seeing a visible effect on people. Psychology explains why people behave and connect the way they do, which supports research and community roles.",
+        leads_to: ["UX Researcher", "Community Manager"],
+        what_its_like:
+          "More reading and statistics than people expect, plus small research projects where you design studies and talk to participants.",
+        less_obvious: false,
+        ratings: {
+          interest: { level: "Good", reason: "They're curious about what makes people come together." },
+          skills: { level: "Unknown", reason: "Their maths and research experience wasn't discussed." },
+          values: { level: "Strong", reason: "The work centres on understanding and helping people." },
+        },
+        courses: [
+          { name: "Introduction to Psychology", about: "How people think, feel and behave." },
+          { name: "Social Psychology", about: "How groups, belonging and influence work." },
+          { name: "Research Methods and Statistics", about: "Designing studies and making sense of the results." },
+        ],
+      },
+      {
+        name: "Education Studies",
+        kind: "major",
+        why_fit:
+          "Explaining things simply comes naturally to them. Education Studies looks at how people learn, which leads into designing workshops and learning experiences, not only classroom teaching.",
+        leads_to: ["Learning Experience Designer"],
+        what_its_like: "Theory of how people learn, combined with designing lessons and short placements.",
+        less_obvious: true,
+        ratings: {
+          interest: { level: "Mixed", reason: "They like explaining, but didn't mention teaching as a goal." },
+          skills: { level: "Good", reason: "Friends come to them for help with course material." },
+          values: { level: "Strong", reason: "Helping someone understand something is a visible effect." },
+        },
+        courses: [
+          { name: "How People Learn", about: "What helps knowledge stick, and why." },
+          { name: "Designing Learning Activities", about: "Planning workshops and lessons people enjoy." },
+          { name: "Digital Learning", about: "Using online tools and media to teach." },
+        ],
+      },
+      {
+        name: "Business Management",
+        kind: "minor",
+        why_fit:
+          "They'd like to be known for something they built. A business minor adds budgeting and planning to any of the majors above.",
+        leads_to: ["Event & Experience Producer", "Brand & Content Marketer"],
+        what_its_like: "Case studies, group presentations and some numbers work.",
+        less_obvious: false,
+        ratings: {
+          interest: { level: "Mixed", reason: "Business itself wasn't something they talked about." },
+          skills: { level: "Good", reason: "They managed a team and an event plan." },
+          values: { level: "Good", reason: "Useful for building their own projects later." },
+        },
+        courses: [
+          { name: "Principles of Management", about: "How teams and organisations are run." },
+          { name: "Introduction to Marketing", about: "Finding an audience and reaching it." },
+        ],
+      },
+    ],
+    caveat:
+      "Sample data for a made-up student. Course names are typical examples; what's offered and what it's called varies by university.",
+  },
 };

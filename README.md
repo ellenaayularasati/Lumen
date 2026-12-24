@@ -38,8 +38,8 @@ Without a key, the conversation shows a clear error and "See a sample first" sti
 3. **What I heard** – an editable summary. Fix, remove or add items, or write a correction in plain words.
 4. **What matters most** – one last question: which of the seven kinds of fit (each explained in a line) the student least wants to compromise on. It steers which careers are suggested and is highlighted on the map.
 5. **Career map** – five to seven roles rated on seven kinds of fit (Strong / Good / Mixed / Low / Unknown). Tap a role for the reasoning, evidence, trade-offs, unknowns, skills to explore and next steps. "Adjust my profile" goes back to step 3 and regenerates.
-   Each role also has a **LinkedIn** block: links to real job posts (entry-level or all, with an optional location), a link to people in that role, and a short note the student can copy to ask someone for an informational chat. The roadmap links each skill to LinkedIn Learning search.
-6. **Feedback** – four quick questions, then reset for the next person.
+   Each role also has a **LinkedIn** block: links to real job posts (entry-level or all, with an optional location), and a link to people in that role. The roadmap links each skill to LinkedIn Learning search.
+6. **Feedback** – four quick questions. Refreshing the page starts over as a new person.
 
 ## Voice
 
@@ -50,18 +50,18 @@ Without a key, the conversation shows a clear error and "See a sample first" sti
 
 ## Privacy
 
-- No login and no database. The session is kept only in the browser tab (`sessionStorage`) and is wiped by "Start over" or "Finish and reset".
+- No login and no database. The session lives only in memory, so refreshing the page (or "Start over") starts fresh as a new person. A downloaded plan file is how someone picks up where they left off.
 - The one exception is usernames: `data/usernames.json` keeps each username and a hash of its secret (nothing else) so no two people share one. On hosts that wipe local files this list won't last; use a small database there.
 - Conversation text is sent to Anthropic's API to generate replies, the profile and the career map. The server does not log transcripts.
 - Feedback answers stay on screen unless the participant copies them.
 - City suggestions in the lifestyle simulator come from Open-Meteo's free geocoding search (no key). Only the typed city text is sent, through this server. If it can't be reached, people can still type a city.
-- LinkedIn is reached by plain links only (`lib/linkedin.ts`). They open LinkedIn's own search pages in a new tab; the role name and any location typed are in the link. The app uses no LinkedIn API, reads nothing back from LinkedIn, never posts or sends messages, and is not affiliated with LinkedIn. The informational-chat note is written by Claude from that role's reasons and evidence, and the student copies and sends it themselves.
+- LinkedIn is reached by plain links only (`lib/linkedin.ts`). They open LinkedIn's own search pages in a new tab; the role name and any location typed are in the link. The app uses no LinkedIn API, reads nothing back from LinkedIn, never posts or sends messages, and is not affiliated with LinkedIn.
 - Simulator estimates (take-home pay, living costs, commute) are rough AI estimates from Claude, labelled as such, never live data. Home and work areas are optional and neighbourhood-level only.
 
 ## How it's built
 
 - Next.js (App Router), React, TypeScript, Tailwind CSS.
-- `app/api/coach` – one conversation turn. `app/api/profile` – turns the transcript into a structured profile. `app/api/outreach` – drafts the informational-chat note. `app/api/careers` – picks the careers, then rates each one in parallel to keep the wait short (about 20 seconds).
+- `app/api/coach` – one conversation turn. `app/api/profile` – turns the transcript into a structured profile. `app/api/careers` – picks the careers, then rates each one in parallel to keep the wait short (about 20 seconds).
 - `lib/prompts.ts` holds the prompts (adapted from `PROMPTS.md`); `lib/schemas.ts` holds the data shapes, which every AI response is validated against.
 - `components/` holds the screens; `hooks/` holds dictation, read-aloud and session state.
 - `lib/sample.ts` is the made-up sample shown by "See a sample first".

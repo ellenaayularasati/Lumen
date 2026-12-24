@@ -14,6 +14,7 @@ import {
   type Profile,
 } from "@/lib/schemas";
 import { Choice, MultiChoice } from "./Choice";
+import { ArrowLeftIcon } from "./Icons";
 
 type Props = {
   profile: Profile;
@@ -31,7 +32,7 @@ export function Checkin({ profile, priority, secondary = null, currentPath, comp
     changes: completedSteps.length ? ["learned"] : [],
     newPriority: priority,
     newSecondary: priority ? secondary : null,
-    gained: completedSteps.map((s) => `Completed: ${s}`).join("\n"),
+    gained: completedSteps.map((s) => (s.startsWith("Took ") ? s : `Completed: ${s}`)).join("\n"),
     pathFeeling: null,
     details: "",
   });
@@ -76,7 +77,7 @@ export function Checkin({ profile, priority, secondary = null, currentPath, comp
   return (
     <main className="screen-enter mx-auto w-full max-w-[600px] px-5 pb-16 pt-8">
       <button className="btn-quiet -ml-3 !min-h-9 !px-3 !text-[13px] text-ink-soft" onClick={onBack}>
-        ← My career map
+        <ArrowLeftIcon width={15} height={15} className="inline-block shrink-0 align-[-3px] mr-1" />My career map
       </button>
       <p className="mt-4 text-[13px] font-semibold uppercase tracking-[0.22em] text-ink-soft">Check-in</p>
       <h1 className="mt-3 font-serif text-[34px] leading-[1.1] tracking-[-0.02em]">What&rsquo;s changed?</h1>
@@ -163,7 +164,7 @@ export function Checkin({ profile, priority, secondary = null, currentPath, comp
       </div>
 
       {error && (
-        <p role="alert" className="mt-5 rounded-2xl bg-[#f7d7e3] px-4 py-3 text-[14px] text-[#6d1c3a]">
+        <p role="alert" className="mt-5 rounded-2xl bg-pink-soft px-4 py-3 text-[14px] text-pink-ink">
           {error}
         </p>
       )}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CloseIcon } from "./Icons";
 
 /** iOS-style bottom sheet dialog. Closes on Escape or backdrop click. */
@@ -16,10 +17,14 @@ export function Sheet({
   wide?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  // Render into <body> so the sheet always covers the whole viewport, even when
+  // an ancestor (e.g. an animated screen with a transform) would otherwise trap
+  // `position: fixed` inside itself.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -33,9 +38,15 @@ export function Sheet({
     };
   }, [onClose]);
 
-  return (
+  useEffect(() => {
+    if (mounted) panelRef.current?.focus();
+  }, [mounted]);
+
+  if (!mounted) return null;
+
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
-      <div className="fade-in absolute inset-0 bg-black/35 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="fade-in absolute inset-0 bg-[#0b0a12]/40 backdrop-blur-[2px]" onClick={onClose} />
       <div
         ref={panelRef}
         role="dialog"
@@ -56,8 +67,9 @@ export function Sheet({
             <CloseIcon width={16} height={16} />
           </button>
         </div>
-        <div className="overflow-y-auto px-6 pb-8 pt-2">{children}</div>
+        <div className="no-scrollbar min-h-0 overflow-y-auto overscroll-contain px-6 pb-8 pt-2">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

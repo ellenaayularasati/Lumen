@@ -1,4 +1,4 @@
-import type { ProfileSection } from "./schemas";
+import type { Profile, ProfileSection } from "./schemas";
 
 /**
  * Common answers shown as tappable chips on the review screen, so people who
@@ -175,3 +175,32 @@ export const EXPERIENCE_DETAIL: Record<string, string> = {
 };
 
 export const PICKED_BY_YOU = "Picked by you";
+
+/**
+ * Every section on the profile review needs an answer before the map is made. People who don't
+ * know yet pick this option instead, so the results treat them as open there rather than missing.
+ */
+export const NO_PREFERENCE_EVIDENCE = "Chose this on purpose: no preference here for now";
+
+/** The "nothing to add" option for each required section, worded to fit the question. */
+export const NO_PREFERENCE_LABEL: Partial<Record<ProfileSection, string>> = {
+  interests: "Not sure yet",
+  strengths: "Not sure yet",
+  experience: "Nothing yet",
+  dislikes: "Nothing in particular",
+  work_environment: "No preference right now",
+  values: "No preference right now",
+  financial_priorities: "No preference right now",
+  sustainability: "Not sure yet",
+  life_vision: "Not sure yet",
+};
+
+/** Sections that must have at least one answer (or the no-preference option) to continue. */
+export const REQUIRED_SECTIONS = Object.keys(NO_PREFERENCE_LABEL) as ProfileSection[];
+
+export const isNoPreference = (item: { evidence: string }) => item.evidence === NO_PREFERENCE_EVIDENCE;
+
+/** A section counts as answered once it has something with words in it (blank "Add your own" rows don't count). */
+export function sectionAnswered(profile: Profile, section: ProfileSection) {
+  return profile[section].some((it) => it.value.trim() !== "");
+}
