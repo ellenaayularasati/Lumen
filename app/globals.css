@@ -332,6 +332,33 @@ button:disabled {
   opacity: 0.4;
 }
 
+/* A small outlined pill for secondary actions, so they read as buttons, not text. */
+.btn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 20, 30, 0.14);
+  background: rgba(255, 255, 255, 0.75);
+  font-weight: 600;
+  font-size: 14px;
+  transition: background 200ms ease, border-color 200ms ease;
+}
+.btn-pill:hover:not(:disabled) {
+  background: #fff;
+  border-color: rgba(20, 20, 30, 0.28);
+}
+html[data-theme="dark"] .btn-pill {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+}
+html[data-theme="dark"] .btn-pill:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
 /* ---------- Motion ---------- */
 
 .screen-enter {
@@ -773,20 +800,15 @@ html[data-theme="dark"] .help-bubble {
   border-color: rgba(255, 255, 255, 0.12);
   box-shadow: 0 18px 50px -16px rgba(0, 0, 0, 0.7);
 }
-/* Leave room under every page so the "Ask me" button never covers the last button or
-   the conversation's typing box. */
-html:has(.help-bubble) body {
+/* Leave room at the end of scrolling pages so the "Ask me" button never covers the last
+   button. One-screen pages (welcome, conversation) keep their normal size and position,
+   whether the chat is open or not. */
+html:has(.help-space) body:not(:has(main.h-dvh)) {
   padding-bottom: 4.5rem;
 }
 /* The profile check's Continue bar sits above the button rather than under it. */
-html:has(.help-bubble) .review-footer {
+html:has(.help-space) .review-footer {
   padding-bottom: 5rem;
-}
-html:has(.help-bubble):has(.theme-corner) main.h-dvh {
-  height: calc(100dvh - var(--theme-gap, 0px) - 4.5rem);
-}
-html:has(.help-bubble):has(.theme-corner) main.min-h-dvh {
-  min-height: calc(100dvh - var(--theme-gap, 0px) - 4.5rem);
 }
 .help-dots span {
   display: inline-block;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FIRST_QUESTION, OPENING } from "@/lib/prompts";
+import { FIRST_QUESTION } from "@/lib/prompts";
 import { speechChunks } from "@/lib/speechChunks";
 import { INTRO_LINES } from "@/lib/intro";
 import { prepare, synthesize, voiceStatus } from "@/lib/tts";
@@ -11,7 +11,7 @@ const Body = z.object({ text: z.string().trim().min(1).max(1200) });
 
 /** Starts loading the voice model (if needed), prepares the opening lines, and reports readiness. */
 export async function GET() {
-  prepare([...INTRO_LINES, ...speechChunks(`${OPENING} ${FIRST_QUESTION}`)]);
+  prepare([...INTRO_LINES, ...speechChunks(FIRST_QUESTION)]);
   return Response.json(voiceStatus());
 }
 

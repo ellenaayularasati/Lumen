@@ -110,8 +110,14 @@ export function HelpChat({
     ask(lastUser.content, messages.slice(0, idx));
   }
 
+  // Marks that the corner button area is in use, so pages keep room for it. It stays the same
+  // whether the chat is open or closed, so opening it never makes the page jump.
+  const space = docked ? null : <span className="help-space" hidden />;
+
   if (!isOpen) {
     return (
+      <>
+      {space}
       <button
         onClick={() => {
           setOpen(true);
@@ -124,12 +130,15 @@ export function HelpChat({
         <LumenBuddy size={38} />
         Ask me
       </button>
+      </>
     );
   }
 
   const starters = STARTERS[starterKey] ?? STARTERS.default;
 
   return (
+    <>
+    {space}
     <aside
       aria-label="Ask Lumen"
       className={`help-panel fixed z-30 flex flex-col overflow-hidden rounded-[24px] ${
@@ -255,5 +264,6 @@ export function HelpChat({
         </p>
       </form>
     </aside>
+    </>
   );
 }

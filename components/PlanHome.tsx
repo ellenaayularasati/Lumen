@@ -114,3 +114,74 @@ export function PlanHomeFooter({
     </section>
   );
 }
+
+/**
+ * "My plan" (Jobs) before they've picked a path: their matches to pick one from, or a nudge to
+ * update a roadmap a check-in made out of date. Their profile sits above it.
+ */
+export function PlanHomeStart({
+  results,
+  priority,
+  secondary,
+  staleCareer,
+  onPlan,
+  onExplore,
+}: {
+  results: CareerResults;
+  priority: Dimension | null;
+  secondary: Dimension | null;
+  /** A roadmap that a check-in made out of date. */
+  staleCareer: string | null;
+  onPlan: (title: string) => void;
+  onExplore: () => void;
+}) {
+  const second = secondary === priority ? null : secondary;
+  const matches = sortCareers(results.careers, priority, second)
+    .map(({ career }) => ({ career, match: matchFor(career, priority, second) }))
+    .sort((a, b) => (b.match.percent ?? -1) - (a.match.percent ?? -1));
+  return (
+    <main className="screen-enter mx-auto w-full max-w-[720px] px-4 pb-16 pt-8 sm:px-5">
+      <section aria-labelledby="pick-path">
+        <p className="px-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-ink-soft">Your roadmap</p>
+        {staleCareer ? (
+          <>
+            <h2 id="pick-path" className="mt-2 px-1 font-serif text-[28px] leading-tight tracking-[-0.02em]">
+              Your roadmap needs an update
+            </h2>
+            <p className="mt-2 px-1 text-[15px] leading-relaxed text-ink-soft">
+              Your roadmap for {staleCareer} was made before your last check-in. Make a fresh one, or pick another path
+              below.
+            </p>
+            <button className="btn-primary mt-4 w-full" onClick={() => onPlan(staleCareer)}>
+              Update my roadmap for {staleCareer}
+            </button>
+          </>
+        ) : (
+          <>
+            <h2 id="pick-path" className="mt-2 px-1 font-serif text-[28px] leading-tight tracking-[-0.02em]">
+              You haven&rsquo;t picked a path yet
+            </h2>
+            <p className="mt-2 px-1 text-[15px] leading-relaxed text-ink-soft">
+              Pick a job from your matches and I&rsquo;ll make you a step-by-step roadmap for it.
+            </p>
+          </>
+        )}
+        {matches.length > 0 && <MatchList matches={matches} roadmapCareer={null} onPick={onPlan} />}
+        <p className="mt-2 px-1 text-[12.5px] leading-snug text-ink-soft">{MATCH_DISCLAIMER}</p>
+      </section>
+
+      <button
+        onClick={onExplore}
+        className="glass mt-10 flex w-full items-center justify-between gap-3 rounded-[24px] p-5 text-left transition-transform hover:-translate-y-0.5"
+      >
+        <span>
+          <span className="block text-[17px] font-semibold tracking-[-0.01em]">See your full career map</span>
+          <span className="mt-0.5 block text-[14px] leading-snug text-ink-soft">
+            Every path worth exploring and how each one fits.
+          </span>
+        </span>
+        <ChevronIcon className="shrink-0 text-ink-soft" />
+      </button>
+    </main>
+  );
+}

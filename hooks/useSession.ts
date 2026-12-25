@@ -17,6 +17,7 @@ import type {
   RoadmapInputs,
   SimulatorState,
   StudyEntry,
+  MajorFit,
 } from "@/lib/schemas";
 
 export type Stage = | "welcome"
@@ -76,10 +77,14 @@ export type Session = {
   study: StudyEntry | null;
   /** Their reaction to each suggested course, keyed by course name. */
   courseReactions: Record<string, CourseReaction>;
+  /** How their major fits each job they've looked at, keyed by majorFitKey(). */
+  majorFits: Record<string, MajorFit>;
   /** Facts read from their LinkedIn PDF (no contact details). */
   linkedin: LinkedIn | null;
   /** Which half of the results they're looking at. Null until they choose. */
   resultsView: "majors" | "jobs" | null;
+  /** Which half "My plan" shows under their profile: their roadmap or their majors. */
+  planView: "majors" | "jobs";
 };
 
 const KEY = "lumen-session-v1";
@@ -113,8 +118,10 @@ export const EMPTY_SESSION: Session = {
   work: null,
   study: null,
   courseReactions: {},
+  majorFits: {},
   linkedin: null,
   resultsView: null,
+  planView: "jobs",
 };
 
 /**

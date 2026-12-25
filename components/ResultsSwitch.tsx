@@ -50,9 +50,18 @@ export function ResultsChooser({ onChoose, sample = false }: { onChoose: (view: 
 }
 
 /** A two-part switch at the top of the results. */
-export function ResultsTabs({ view, onChange }: { view: ResultsView; onChange: (view: ResultsView) => void }) {
+export function ResultsTabs({
+  view,
+  onChange,
+  bare = false,
+}: {
+  view: ResultsView;
+  onChange: (view: ResultsView) => void;
+  /** Inside a page that already sets its width and padding. */
+  bare?: boolean;
+}) {
   return (
-    <div className="mx-auto w-full max-w-[720px] px-4 pt-5 sm:px-5">
+    <div className={bare ? "mt-8" : "mx-auto w-full max-w-[720px] px-4 pt-5 sm:px-5"}>
       <div role="tablist" aria-label="Show majors or jobs" className="grid grid-cols-2 gap-1 rounded-full bg-black/[0.05] p-1">
         {OPTIONS.map((o) => {
           const on = view === o.value;

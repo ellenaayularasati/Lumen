@@ -172,10 +172,30 @@ const RatingSchema = z.object({
   reason: z.string(),
 });
 
+// ---------- Outlook tags ----------
+
+/**
+ * One optional label for a career or major's general outlook, shown next to "Less obvious".
+ * Only set when the trend is broad and well established; null otherwise.
+ */
+export const OUTLOOKS = ["growing", "in_demand", "well_paid", "competitive", "changing_with_ai", "shrinking"] as const;
+export type Outlook = (typeof OUTLOOKS)[number];
+export const OUTLOOK_LABELS: Record<Outlook, string> = {
+  growing: "Growing field",
+  in_demand: "In demand",
+  well_paid: "Often well paid",
+  competitive: "Very competitive",
+  changing_with_ai: "Changing with AI",
+  shrinking: "Shrinking demand",
+};
+const OutlookSchema = z.enum(OUTLOOKS).nullable();
+
 export const CareerSchema = z.object({
   title: z.string(),
   one_liner: z.string(),
   less_obvious: z.boolean(),
+  /** Missing on maps made before outlook tags existed. */
+  outlook: OutlookSchema.optional(),
   ratings: z.object({
     interest: RatingSchema,
     skills: RatingSchema,
@@ -232,9 +252,11 @@ export const CareersRequestSchema = z.object({
 export const CareerOutlineSchema = z.object({
   summary: z.string(),
   disclaimer: z.string(),
-  careers: z.array(CareerSchema.pick({ title: true, one_liner: true, less_obvious: true })),
+  careers: z.array(
+    CareerSchema.pick({ title: true, one_liner: true, less_obvious: true }).extend({ outlook: OutlookSchema }),
+  ),
 });
-export const CareerDetailSchema = CareerSchema.omit({ title: true, one_liner: true, less_obvious: true });
+export const CareerDetailSchema = CareerSchema.omit({ title: true, one_liner: true, less_obvious: true, outlook: true });
 
 // ---------- Feature 3: budget-aware roadmap ----------
 
@@ -348,10 +370,7 @@ export type Education = z.infer<typeof EducationSchema>;
 export const STUDY_KINDS = ["major", "minor", "electives", "postgraduate", "short_courses"] as const;
 export type StudyKind = (typeof STUDY_KINDS)[number];
 
-export const StudyPlanSchema = z.object({
-  intro: z.string(),
-  paths: z.array(
-    z.object({
+const StudyPathSchema = z.object({
       name: z.string(),
       kind: z.enum(STUDY_KINDS),
       why_fit: z.string(),
@@ -363,11 +382,19 @@ export const StudyPlanSchema = z.object({
       ratings: z.object({ interest: RatingSchema, skills: RatingSchema, values: RatingSchema }),
       /** Typical course names found in many university catalogues, not a specific school's. */
       courses: z.array(z.object({ name: z.string(), about: z.string() })),
-    }),
-  ),
+      /** Missing on suggestions made before outlook tags existed. */
+      outlook: OutlookSchema.optional(),
+});
+export const StudyPlanSchema = z.object({
+  intro: z.string(),
+  paths: z.array(StudyPathSchema),
   caveat: z.string(),
 });
 export type StudyPlan = z.infer<typeof StudyPlanSchema>;
+/** What the AI returns: the same, with the outlook always present (null when there's nothing to say). */
+export const StudyPlanOutputSchema = StudyPlanSchema.extend({
+  paths: z.array(StudyPathSchema.extend({ outlook: OutlookSchema })),
+});
 
 /**
  * Two separate answers per course: have they taken it, and do they want it. So "taken and loved it"
@@ -417,6 +444,29 @@ export const StudyRequestSchema = z.object({
     taken: z.array(z.string().max(200)).max(80),
     not_for_me: z.array(z.string().max(200)).max(80),
   }),
+});
+
+// ---------- How their major fits a job (the bridge between Majors and Jobs) ----------
+
+export const MAJOR_FITS = ["strong", "partial", "weak"] as const;
+export type MajorFitLevel = (typeof MAJOR_FITS)[number];
+
+export const MajorFitSchema = z.object({
+  fit: z.enum(MAJOR_FITS),
+  /** One or two sentences: how their major relates to this job. */
+  summary: z.string(),
+  /** What from their major already helps for this job (may be empty). */
+  already_helps: z.array(z.string()),
+  /** Courses to take for this job, alongside or after their major. */
+  courses: z.array(z.object({ name: z.string(), why: z.string() })),
+});
+export type MajorFit = z.infer<typeof MajorFitSchema>;
+
+export const MajorFitRequestSchema = z.object({
+  career: z.object({ title: z.string().max(200), one_liner: z.string().max(600) }),
+  education: EducationSchema,
+  /** Courses they've already marked as taken, so they aren't suggested again. */
+  taken: z.array(z.string().max(200)).max(80),
 });
 
 // ---------- Feature 4: career and lifestyle simulator ----------
@@ -581,6 +631,7 @@ export const PlanFileSchema = z.object({
   study: StudyEntrySchema.nullable().optional().catch(null),
   courseReactions: z.record(z.string(), z.unknown()).transform(normalizeReactions).optional(),
   linkedin: LinkedInSchema.nullable().optional(),
+  majorFits: z.record(z.string(), MajorFitSchema).optional().catch({}),
 });
 export type PlanFile = z.infer<typeof PlanFileSchema>;
 

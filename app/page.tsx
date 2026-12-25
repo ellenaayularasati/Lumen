@@ -4,7 +4,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { ArrowLeftIcon } from "@/components/Icons";
 import { HelpChat } from "@/components/HelpChat";
 import { WorkQuestion } from "@/components/WorkQuestion";
-import { WORK_LABELS, type Work } from "@/lib/schemas";
+import { WORK_LABELS, type Education, type Work } from "@/lib/schemas";
 import type { HelpTarget } from "@/lib/help";
 import { DIMENSION_LABELS as HELP_DIMS } from "@/lib/schemas";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,7 +16,8 @@ import { Heatmap, ResultsHeader, sortCareers } from "@/components/Heatmap";
 import { Loading } from "@/components/Loading";
 import { ProfileSetup } from "@/components/ProfileSetup";
 import { Goodbye } from "@/components/Goodbye";
-import { PlanHomeFooter, PlanHomeHeader } from "@/components/PlanHome";
+import { MajorFitCard, majorFitKey } from "@/components/MajorFit";
+import { PlanHomeFooter, PlanHomeHeader, PlanHomeStart } from "@/components/PlanHome";
 import { RefreshMatches } from "@/components/RefreshMatches";
 import { STEP_FEELING_TEXT } from "@/lib/schemas";
 import { Priority } from "@/components/Priority";
@@ -181,6 +182,7 @@ export default function Home() {
       study: session.study,
       courseReactions: session.courseReactions,
       linkedin: session.linkedin,
+      majorFits: session.majorFits,
     });
     if (next) go({ stage: next });
   };
@@ -234,8 +236,8 @@ export default function Home() {
       inFlight.current = null;
       reset();
       go({
-        // With a roadmap, open on "My plan" (profile + that roadmap); otherwise on the career map.
-        stage: plan.roadmap && !plan.roadmap.stale ? "plan" : "results",
+        // Always open on "My plan": their profile, then their roadmap or what's still to pick.
+        stage: "plan",
         roadmapCareer: plan.roadmap?.career ?? null,
         sample: false,
         profile: plan.profile,
@@ -256,6 +258,7 @@ export default function Home() {
         study: plan.study ?? null,
         courseReactions: plan.courseReactions ?? {},
         linkedin: plan.linkedin ?? null,
+        majorFits: plan.majorFits ?? {},
       });
     } catch (e) {
       setOpenError(e instanceof Error ? e.message : "Couldn't open that file.");
@@ -312,6 +315,75 @@ export default function Home() {
     (results?.careers ?? []).map((c) => [c.title, matchFor(c, first, second).percent]),
   );
   // Current work: their answer on the Jobs tab, or a "Present" role on their LinkedIn.
+  // "My plan" home: a saved plan (they gave a name) or a roadmap they've made.
+  const hasPlanHome = Boolean(profile && results && (roadmap || session.username));
+  const planHeader = profile ? (
+    <PlanHomeHeader
+      user={session.username ? { username: session.username, photo: session.photo } : null}
+      profile={profile}
+      education={session.education}
+      onProfile={() => go({ stage: "you" })}
+      onEditProfile={() => go({ stage: "review" })}
+      onReset={resetAll}
+    />
+  ) : null;
+  const renderStudy = (header: React.ReactNode, onBack: () => void) =>
+    profile && results ? (
+              <Study
+                        profile={cleanProfile(profile)}
+                        careers={sortCareers(results.careers, session.priority, session.secondary).map(({ career }) => ({
+                          title: career.title,
+                          one_liner: career.one_liner,
+                        }))}
+                        education={session.sample ? SAMPLE_EDUCATION : session.education}
+                        onEducation={(education) => update({ education })}
+                        entry={session.sample ? SAMPLE_STUDY : session.study}
+                        sample={session.sample}
+                        onSave={(study) => update({ study })}
+                        reactions={session.courseReactions}
+                        onReact={(course, reaction) =>
+                          update((s) => {
+                            const next = { ...s.courseReactions };
+                            if (reaction) next[course] = reaction;
+                            else delete next[course];
+                            return { courseReactions: next };
+                          })
+                        }
+                        onBack={onBack}
+                        onSavePlan={() => savePlan()}
+                        careerPercents={careerPercents}
+                        embedded
+                        fromLinkedIn={linkedinStudies(session.linkedin)}
+                        header={header}
+                      />
+    ) : null;
+
+  // Where they are in their studies: what they told the Majors page, else what LinkedIn shows.
+  const liStudies = linkedinStudies(session.linkedin);
+  const fitEducation: Education | null =
+    session.education ??
+    (liStudies?.suggestedStage && liStudies.field ? { stage: liStudies.suggestedStage, field: liStudies.field } : null);
+  const coursesTaken = Object.entries(session.courseReactions)
+    .filter(([, r]) => r.taken)
+    .map(([name]) => name);
+  /** "Your major and this job", for the career map and the roadmap. Not in sample mode. */
+  const majorFit = (career: { title: string; one_liner: string }, className?: string) =>
+    session.sample ? null : (
+      <MajorFitCard
+        career={career}
+        education={fitEducation}
+        fit={fitEducation ? (session.majorFits?.[majorFitKey(career.title, fitEducation)] ?? null) : null}
+        taken={coursesTaken}
+        onFit={(fit) =>
+          fitEducation &&
+          update((s) => ({ majorFits: { ...(s.majorFits ?? {}), [majorFitKey(career.title, fitEducation)]: fit } }))
+        }
+        onMajors={() =>
+          stage === "plan" ? update({ planView: "majors" }) : go({ stage: "results", resultsView: "majors" })
+        }
+        className={className}
+      />
+    );
   const linkedinJob = linkedinCurrentJob(session.linkedin);
   const work: Work | null = session.work ?? (linkedinJob ? { status: "full_time", title: linkedinJob, fromLinkedIn: true } : null);
   const workNote = !work
@@ -336,6 +408,7 @@ export default function Home() {
   };
   const heatmap = results ? (
     <Heatmap
+      majorFit={(career) => majorFit(career, "mt-5")}
       results={results}
       sample={session.sample}
       priority={session.priority}
@@ -523,11 +596,11 @@ export default function Home() {
             <ResultsChooser onChoose={showView} sample={session.sample} />
           ) : (
             <>
-              {roadmap && !roadmap.stale && !session.sample && (
+              {hasPlanHome && !session.sample && (
                 <div className="mx-auto w-full max-w-[720px] px-4 pt-4 sm:px-5">
                   <button
                     className="btn-quiet -ml-3 !min-h-9 !px-3 !text-[13px] text-ink-soft"
-                    onClick={() => go({ stage: "plan", roadmapCareer: roadmap.career })}
+                    onClick={() => go({ stage: "plan", roadmapCareer: roadmap && !roadmap.stale ? roadmap.career : null })}
                   >
                     <ArrowLeftIcon width={15} height={15} className="mr-1 inline-block shrink-0 align-[-3px]" />
                     Back to my plan
@@ -555,41 +628,16 @@ export default function Home() {
                   heatmap
                 )
               ) : (
-              <Study
-                        profile={cleanProfile(profile)}
-                        careers={sortCareers(results.careers, session.priority, session.secondary).map(({ career }) => ({
-                          title: career.title,
-                          one_liner: career.one_liner,
-                        }))}
-                        education={session.sample ? SAMPLE_EDUCATION : session.education}
-                        onEducation={(education) => update({ education })}
-                        entry={session.sample ? SAMPLE_STUDY : session.study}
-                        sample={session.sample}
-                        onSave={(study) => update({ study })}
-                        reactions={session.courseReactions}
-                        onReact={(course, reaction) =>
-                          update((s) => {
-                            const next = { ...s.courseReactions };
-                            if (reaction) next[course] = reaction;
-                            else delete next[course];
-                            return { courseReactions: next };
-                          })
-                        }
-                        onBack={() => showView("jobs")}
-                        onSavePlan={() => savePlan()}
-                        careerPercents={careerPercents}
-                        embedded
-                        fromLinkedIn={linkedinStudies(session.linkedin)}
-                        header={
-                          <ResultsHeader
+              renderStudy(
+<ResultsHeader
                             label="Your majors"
                             sample={session.sample}
                             user={session.username ? { username: session.username, photo: session.photo } : null}
                             onProfile={() => go({ stage: "you" })}
                             onReset={resetAll}
-                          />
-                        }
-                      />
+                          />,
+                () => showView("jobs"),
+              )
               )}
             </>
           )
@@ -606,6 +654,7 @@ export default function Home() {
 
       {stage === "roadmap" && profile && roadmapCareer && (
         <Roadmap
+          majorFit={roadmapCareer ? majorFit(roadmapCareer, "mt-6") : null}
           key={roadmapCareer.title}
           career={roadmapCareer}
           profile={cleanProfile(profile)}
@@ -626,8 +675,18 @@ export default function Home() {
         />
       )}
 
-      {stage === "plan" && profile && roadmap && roadmapCareer && (
+      {stage === "plan" && profile && results && (
+        <div className="mx-auto w-full max-w-[720px] px-4 pt-8 sm:px-5">
+          {planHeader}
+          <ResultsTabs bare view={session.planView} onChange={(planView) => update({ planView })} />
+        </div>
+      )}
+
+      {stage === "plan" && session.planView === "majors" && renderStudy(null, () => update({ planView: "jobs" }))}
+
+      {stage === "plan" && session.planView === "jobs" && profile && roadmap && !roadmap.stale && roadmapCareer && (
         <Roadmap
+          majorFit={roadmapCareer ? majorFit(roadmapCareer, "mt-6") : null}
           key={`home-${roadmapCareer.title}`}
           career={roadmapCareer}
           profile={cleanProfile(profile)}
@@ -646,16 +705,7 @@ export default function Home() {
             onSkip: () => go({ stage: "feedback" }),
           }}
           home={{
-            header: (
-              <PlanHomeHeader
-                user={session.username ? { username: session.username, photo: session.photo } : null}
-                profile={profile}
-                education={session.education}
-                onProfile={() => go({ stage: "you" })}
-                onEditProfile={() => go({ stage: "review" })}
-                onReset={resetAll}
-              />
-            ),
+            header: null,
             footer: results ? (
               <PlanHomeFooter
                 results={results}
@@ -667,6 +717,17 @@ export default function Home() {
               />
             ) : null,
           }}
+        />
+      )}
+
+      {stage === "plan" && session.planView === "jobs" && profile && results && !(roadmap && !roadmap.stale && roadmapCareer) && (
+        <PlanHomeStart
+          results={results}
+          priority={session.priority}
+          secondary={session.secondary}
+          staleCareer={roadmap?.stale ? roadmap.career : null}
+          onPlan={(title) => go({ stage: "roadmap", roadmapCareer: title })}
+          onExplore={() => go({ stage: "results", resultsView: session.resultsView ?? "jobs" })}
         />
       )}
 
@@ -726,7 +787,7 @@ export default function Home() {
         />
       )}
 
-      {(stage === "roadmap" && (!profile || !roadmapCareer)) || (stage === "plan" && (!profile || !roadmap || !roadmapCareer)) || (stage === "checkin" && !profile) || (stage === "you" && (!profile || !results)) ? (
+      {(stage === "roadmap" && (!profile || !roadmapCareer)) || (stage === "plan" && (!profile || !results) && !(roadmap && roadmapCareer)) || (stage === "checkin" && !profile) || (stage === "you" && (!profile || !results)) ? (
         <Loading title="" detail="" error="That page needs a career map first." onBack={() => go({ stage: results ? "results" : "welcome" })} backLabel="Go back" />
       ) : null}
 

@@ -110,16 +110,94 @@ export function combineLinkedIn(a: LinkedIn, b: LinkedIn): LinkedIn {
  * The stage is only guessed when it's clear: an end date of "Present" or a year not yet reached
  * means they're still studying. After graduating, whether they'd study more is theirs to say.
  */
-export function linkedinStudies(data: LinkedIn | null, now = new Date()): { field: string; stillStudying: boolean } | null {
+export type LinkedInStudies = {
+  field: string;
+  stillStudying: boolean;
+  /** The highest level found across their education: a university degree, or school only. */
+  level: "degree" | "school" | null;
+  /** e.g. "PhD", "Master's", "Bachelor's", or "university studies" when the degree isn't named. */
+  degreeLabel: string | null;
+  /** Where that puts them on the "Where are you in your studies?" question. */
+  suggestedStage: "high_school" | "university" | "graduated_open" | null;
+};
+
+const DEGREE_LEVELS: [RegExp, string][] = [
+  [/\b(ph\.?\s?d|d\.?phil|doctor(ate|al)?|ed\.?d)\b/i, "PhD"],
+  [/\b(master'?s?|m\.?sc|m\.?a\b|mba|m\.?phil|m\.?eng|m\.?res|llm|magister|s2)\b/i, "Master's"],
+  [/\b(bachelor'?s?|b\.?sc|b\.?a\b|b\.?eng|bba|b\.?com|llb|undergraduate|honours|sarjana|s1)\b/i, "Bachelor's"],
+  [/\b(associate|foundation degree|diploma|hnd|d3)\b/i, "diploma"],
+];
+const SCHOOL = /\b(high school|secondary|sixth form|a[- ]levels?|gcse|ib diploma|sma|smk|senior high)\b/i;
+const UNIVERSITY = /\b(universit|college|institute|polytechnic|school of)\w*/i;
+
+function degreeOf(entry: LinkedIn["education"][number]): { rank: number; label: string } | null {
+  const text = `${entry.degree} ${entry.field}`;
+  for (let i = 0; i < DEGREE_LEVELS.length; i++) {
+    // "IB Diploma" or a school's diploma is school, not a university diploma.
+    if (DEGREE_LEVELS[i][1] === "diploma" && SCHOOL.test(`${entry.degree} ${entry.school}`)) break;
+    if (DEGREE_LEVELS[i][0].test(text)) return { rank: DEGREE_LEVELS.length - i, label: DEGREE_LEVELS[i][1] };
+  }
+  if (SCHOOL.test(`${entry.degree} ${entry.school}`)) return { rank: 0, label: "school" };
+  if (UNIVERSITY.test(entry.school)) return { rank: 0.5, label: "university studies" };
+  return null;
+}
+
+/** Whether a degree has ended, from its dates. Null when the dates don't say. */
+function endedState(dates: string, now: Date): "ongoing" | "ended" | null {
+  const end = dates.split(/[-–—]/).pop()?.trim() ?? "";
+  if (/present|now|current/i.test(end)) return "ongoing";
+  const year = Number(end.match(/\d{4}/)?.[0]);
+  if (!year) return null;
+  return year >= now.getFullYear() ? "ongoing" : "ended";
+}
+
+function stillGoing(dates: string, now: Date) {
+  const end = dates.split(/[-–—]/).pop()?.trim() ?? "";
+  const year = Number(end.match(/\d{4}/)?.[0]);
+  return /present|now|current/i.test(end) || (year > 0 && year >= now.getFullYear());
+}
+
+export function linkedinStudies(data: LinkedIn | null, now = new Date()): LinkedInStudies | null {
   const latest = data?.education[0];
-  if (!latest) return null;
+  if (!data || !latest) return null;
   const subject = [latest.degree, latest.field].map((s) => s.trim()).filter(Boolean).join(", ");
   const field = [subject, latest.school.trim()].filter(Boolean).join(" · ");
   if (!field) return null;
-  const end = latest.dates.split(/[-–—]/).pop()?.trim() ?? "";
-  const year = Number(end.match(/\d{4}/)?.[0]);
-  const stillStudying = /present|now|current/i.test(end) || (year > 0 && year >= now.getFullYear());
-  return { field: field.slice(0, 200), stillStudying };
+  const stillStudying = stillGoing(latest.dates, now);
+
+  // The highest level anywhere in their education decides what they've reached.
+  let best: { rank: number; label: string; still: boolean; ended: boolean } | null = null;
+  for (const entry of data.education) {
+    const d = degreeOf(entry);
+    const state = endedState(entry.dates, now);
+    if (d && (!best || d.rank > best.rank)) best = { ...d, still: state === "ongoing", ended: state === "ended" };
+  }
+  // Still studying if any university-level entry is ongoing, e.g. a PhD in progress after a finished Bachelor's.
+  // Name the degree they're doing now, if any (a Bachelor's in progress after an old Master's).
+  let current: { rank: number; label: string } | null = null;
+  for (const entry of data.education) {
+    const d = degreeOf(entry);
+    if (d && d.label !== "school" && stillGoing(entry.dates, now) && (!current || d.rank > current.rank)) current = d;
+  }
+  if (best && best.label !== "school" && current) best = { ...current, still: true, ended: false };
+  const level = !best ? null : best.label === "school" ? "school" : "degree";
+  const suggestedStage =
+    level === "degree"
+      ? best!.still
+        ? "university"
+        : best!.ended
+          ? "graduated_open"
+          : null // no dates: don't guess between studying and graduated
+      : level === "school"
+        ? "high_school"
+        : null;
+  return {
+    field: field.slice(0, 200),
+    stillStudying,
+    level,
+    degreeLabel: level === "degree" ? best!.label : null,
+    suggestedStage,
+  };
 }
 
 /**

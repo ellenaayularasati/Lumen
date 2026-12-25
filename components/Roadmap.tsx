@@ -17,7 +17,7 @@ import { AuraOrb } from "./Aura";
 import { Choice } from "./Choice";
 import { LinkedInLearningLinks } from "./LinkedInExplore";
 import { SavePlanSheet } from "./SavePlanSheet";
-import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon, ChevronIcon, HeartIcon } from "./Icons";
+import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon, ChevronIcon, CoinsIcon, HeartIcon, PageIcon, SuitcaseIcon } from "./Icons";
 
 /** A course or resource they took: "taken", or how it felt once they say. */
 type ResourceTaken = NonNullable<RoadmapEntry["resourcesTaken"]>[string];
@@ -44,6 +44,8 @@ type Props = {
   finish?: { user: { username: string } | null; onSave: () => void; onSkip: () => void };
   /** Shown as "My plan", the home screen after opening a saved plan: their profile on top, a way to the map below. */
   home?: { header: React.ReactNode; footer: React.ReactNode };
+  /** "Your major and this job": how what they study fits this career. */
+  majorFit?: React.ReactNode;
 };
 
 const COST_STYLE: Record<string, string> = {
@@ -53,7 +55,7 @@ const COST_STYLE: Record<string, string> = {
   Varies: "bg-cream-soft text-cream-ink",
 };
 
-export function Roadmap({ career, profile, entry, defaults, acquired, onSave, onBack, onSimulator, onSavePlan, onCheckin, onRefreshMatches, finish, home }: Props) {
+export function Roadmap({ career, profile, entry, defaults, acquired, onSave, onBack, onSimulator, onSavePlan, onCheckin, onRefreshMatches, finish, home, majorFit }: Props) {
   const [mode, setMode] = useState<"form" | "loading" | "plan">(entry && !entry.stale ? "plan" : "form");
   const [inputs, setInputs] = useState<RoadmapInputs>(entry?.inputs ?? defaults);
   const [budgetText, setBudgetText] = useState(String((entry?.inputs ?? defaults).budget));
@@ -155,6 +157,7 @@ export function Roadmap({ career, profile, entry, defaults, acquired, onSave, on
         onSimulator={onSimulator}
         onSavePlan={onSavePlan}
         home={home}
+        majorFit={majorFit}
       />
     );
   }
@@ -292,6 +295,7 @@ function PlanView({
   onSimulator,
   onSavePlan,
   home,
+  majorFit,
   onFeel,
   onResource,
   onCheckin,
@@ -301,6 +305,7 @@ function PlanView({
   onRefreshMatches?: () => void;
   finish?: Props["finish"];
   home?: Props["home"];
+  majorFit?: React.ReactNode;
   onFeel: (index: number, feeling: StepFeeling | null) => void;
   onResource: (key: string, value: ResourceTaken | null) => void;
   onCheckin?: () => void;
@@ -324,8 +329,15 @@ function PlanView({
   // The item they just rated: we ask whether to stay on this path or look at others.
   const [pathAsk, setPathAsk] = useState<{ key: string; feeling: StepFeeling } | null>(null);
   const changePath = onRefreshMatches ?? onBack;
+  // Once everything is rated, the summary under the steps asks instead.
+  const allRated =
+    ratingsLeft(
+      plan.steps.map((step) => ({ resources: step.resources.length })),
+      entry.feelings ?? {},
+      entry.resourcesTaken ?? {},
+    ) === 0;
   const pathCheck = (key: string) =>
-    pathAsk?.key === key ? (
+    pathAsk?.key === key && !allRated ? (
       <PathCheck
         career={entry.career}
         feeling={pathAsk.feeling}
@@ -360,6 +372,8 @@ function PlanView({
         </h2>
         <p className="mt-2 text-[16px] leading-snug text-mint-ink">{plan.first_step_this_week}</p>
       </section>
+
+      {majorFit}
 
       <div className="mt-7 flex items-center justify-between gap-3 px-1">
         <h2 className="text-[12px] font-semibold uppercase tracking-[0.16em] text-ink-soft">Step by step</h2>
@@ -406,6 +420,15 @@ function PlanView({
           />
         ))}
       </ol>
+
+      <FeelingSummary
+        career={entry.career}
+        steps={plan.steps.map((step, i) => ({ done: done.includes(i), resources: step.resources.length }))}
+        feelings={entry.feelings ?? {}}
+        resourcesTaken={entry.resourcesTaken ?? {}}
+        canRefresh={Boolean(onRefreshMatches)}
+        onChange={changePath}
+      />
 
       {(onRefreshMatches || onCheckin) && (() => {
         const rated =
@@ -473,14 +496,17 @@ function PlanView({
         </div>
       </details>
 
-      <div className="flex flex-wrap gap-x-6 gap-y-1 border-t border-ink/10 pt-3 text-[14px] font-semibold">
-        <button className="min-h-11 hover:underline" onClick={onSavePlan}>
+      <div className="flex flex-wrap gap-2 border-t border-ink/10 pt-4">
+        <button className="btn-pill" onClick={onSavePlan}>
+          <PageIcon width={16} height={16} className="shrink-0" />
           Save my plan
         </button>
-        <button className="min-h-11 hover:underline" onClick={onEdit}>
+        <button className="btn-pill" onClick={onEdit}>
+          <CoinsIcon width={16} height={16} className="shrink-0" />
           Change time or budget
         </button>
-        <button className="min-h-11 hover:underline" onClick={onSimulator}>
+        <button className="btn-pill" onClick={onSimulator}>
+          <SuitcaseIcon width={16} height={16} className="shrink-0" />
           Compare job offers
         </button>
       </div>
@@ -617,6 +643,179 @@ function PathCheck({
   );
 }
 
+/**
+ * How many things are still to rate. A step counts once all its courses are rated, or once they've
+ * rated the step itself (steps without courses need that).
+ */
+function ratingsLeft(
+  steps: { resources: number }[],
+  feelings: Record<string, StepFeeling>,
+  resourcesTaken: Record<string, ResourceTaken>,
+) {
+  let left = 0;
+  steps.forEach((s, i) => {
+    if (feelings[String(i)]) return;
+    if (s.resources === 0) {
+      left++;
+      return;
+    }
+    for (let j = 0; j < s.resources; j++) {
+      const v = resourcesTaken[`${i}:${j}`];
+      if (!v || v === "taken") left++;
+    }
+  });
+  return left;
+}
+
+const FEELING_SLICES: { value: StepFeeling; label: string; color: string }[] = [
+  { value: "loved", label: "Loved it", color: "#e88aae" },
+  { value: "okay", label: "It was okay", color: "#7cbde8" },
+  { value: "disliked", label: "Didn't enjoy it", color: "#8a8a92" },
+];
+
+/**
+ * How it's going so far: a donut of how they felt about the steps and courses they've rated.
+ * Once everything is taken and rated, it suggests staying (mostly loved) or changing path.
+ */
+function FeelingSummary({
+  career,
+  steps,
+  feelings,
+  resourcesTaken,
+  canRefresh,
+  onChange,
+}: {
+  career: string;
+  steps: { done: boolean; resources: number }[];
+  feelings: Record<string, StepFeeling>;
+  resourcesTaken: Record<string, ResourceTaken>;
+  canRefresh: boolean;
+  onChange: () => void;
+}) {
+  const [stayed, setStayed] = useState(false);
+  const ratings: StepFeeling[] = [
+    ...Object.values(feelings),
+    ...Object.values(resourcesTaken).filter((v): v is StepFeeling => v !== "taken"),
+  ];
+  const total = ratings.length;
+  const toRate = ratingsLeft(steps, feelings, resourcesTaken);
+  const complete = toRate === 0;
+
+  // When their last rating completes the set, bring the suggestion into view.
+  const box = useRef<HTMLElement>(null);
+  const wasComplete = useRef(complete);
+  useEffect(() => {
+    if (complete && !wasComplete.current) {
+      setStayed(false);
+      // After the page settles (the rated step's question closes), so the scroll lands right.
+      const t = setTimeout(() => box.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 250);
+      wasComplete.current = complete;
+      return () => clearTimeout(t);
+    }
+    wasComplete.current = complete;
+  }, [complete]);
+
+  if (total === 0) return null;
+
+  const counts = FEELING_SLICES.map((slice) => ({ ...slice, count: ratings.filter((r) => r === slice.value).length }));
+  // Whole percentages that add up to 100.
+  const raw = counts.map((c) => (c.count / total) * 100);
+  const pct = raw.map(Math.floor);
+  let left = 100 - pct.reduce((a, b) => a + b, 0);
+  raw
+    .map((r, i) => ({ i, rest: r - Math.floor(r) }))
+    .sort((a, b) => b.rest - a.rest)
+    .forEach(({ i }) => {
+      if (left > 0 && counts[i].count > 0) {
+        pct[i]++;
+        left--;
+      }
+    });
+
+  const [loved, okay, disliked] = counts.map((c) => c.count);
+  const enjoyed = loved >= disliked && loved > 0 && loved + okay > disliked * 2 && loved * 4 >= total;
+
+  // Donut: one circle per slice, offset along the ring.
+  const r = 15.9155; // circumference 100
+  let offset = 25; // start at 12 o'clock
+  return (
+    <section ref={box} className="glass mt-8 scroll-mt-24 rounded-[24px] p-5" aria-labelledby="how-its-going">
+      <h2 id="how-its-going" className="text-[19px] font-semibold tracking-[-0.01em]">
+        How it&rsquo;s going
+      </h2>
+      <p className="mt-1 text-[14px] text-ink-soft">
+        From the {total} {total === 1 ? "thing" : "things"} you&rsquo;ve rated so far.
+      </p>
+      <div className="mt-4 flex items-center gap-5">
+        <svg viewBox="0 0 42 42" className="h-28 w-28 shrink-0" role="img" aria-label={counts.map((c, i) => `${c.label} ${pct[i]}%`).join(", ")}>
+          <circle cx="21" cy="21" r={r} fill="none" stroke="currentColor" strokeOpacity="0.08" strokeWidth="6" />
+          {counts.map((c, i) => {
+            if (!c.count) return null;
+            const el = (
+              <circle
+                key={c.value}
+                cx="21"
+                cy="21"
+                r={r}
+                fill="none"
+                stroke={c.color}
+                strokeWidth="6"
+                strokeDasharray={`${pct[i]} ${100 - pct[i]}`}
+                strokeDashoffset={offset}
+              />
+            );
+            offset -= pct[i];
+            return el;
+          })}
+        </svg>
+        <ul className="flex flex-col gap-2">
+          {counts.map((c, i) => (
+            <li key={c.value} className="flex items-center gap-2.5 text-[14.5px]">
+              <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: c.color }} aria-hidden />
+              <span className="w-[3.2rem] font-semibold tabular-nums">{pct[i]}%</span>
+              <span className="text-ink-soft">
+                {c.label} <span className="text-[13px]">({c.count})</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {!complete ? (
+        <p className="mt-4 text-[13.5px] leading-snug text-ink-soft">
+          {toRate} more to take and rate. Once everything&rsquo;s rated, I&rsquo;ll suggest whether to stay on this path or change.
+        </p>
+      ) : stayed ? (
+        <p className="mt-4 rounded-2xl bg-mint-soft/70 px-4 py-3 text-[14px] font-semibold text-mint-ink">
+          Great, you&rsquo;re staying on the {career} path.
+        </p>
+      ) : (
+        <div className="mt-4 rounded-2xl bg-sky-soft px-4 py-3" role="group" aria-label="Stay on this path or change?">
+          <p className="text-[14.5px] font-semibold leading-snug text-sky-ink">
+            {enjoyed
+              ? `You've finished everything, and you mostly enjoyed it. It looks like you like ${career}. Do you want to stay on this path?`
+              : `You've finished everything, but it seems you didn't really enjoy this path. Do you want to look at a change?`}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              onClick={enjoyed ? () => setStayed(true) : onChange}
+              className="min-h-9 whitespace-nowrap rounded-full bg-ink px-4 text-[13px] font-semibold text-white"
+            >
+              {enjoyed ? "Stay on this path" : canRefresh ? "See other paths that fit" : "Look at other paths"}
+            </button>
+            <button
+              onClick={enjoyed ? onChange : () => setStayed(true)}
+              className="min-h-9 whitespace-nowrap rounded-full bg-white/80 px-4 text-[13px] font-semibold text-ink hover:bg-white"
+            >
+              {enjoyed ? (canRefresh ? "See other paths anyway" : "Look at other paths") : "Stay on this path"}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 const FEELING_OPTIONS: { value: StepFeeling; label: string; on: string }[] = [
   { value: "loved", label: "Loved it", on: "bg-aura-pink text-pink-ink" },
   { value: "okay", label: "It was okay", on: "bg-aura-sky text-sky-ink" },
@@ -650,16 +849,27 @@ function StepCard({
   onResource: (key: string, value: ResourceTaken | null) => void;
 }) {
   const feelingLabel = FEELING_OPTIONS.find((o) => o.value === feeling)?.label;
+  // How much of this step they've taken: all of it (ticked, or every course taken) is green,
+  // some of it is light green.
+  const takenCount = step.resources.filter((_, i) => resourcesTaken[`${index}:${i}`]).length;
+  const progress = done || (step.resources.length > 0 && takenCount === step.resources.length) ? "full" : takenCount > 0 ? "some" : "none";
+  const circle =
+    progress === "full"
+      ? "bg-[#2f9e6a] text-white"
+      : progress === "some"
+        ? "border-2 border-[#2f9e6a] bg-mint-soft text-mint-ink"
+        : "border-2 border-ink/20 bg-white text-ink hover:border-ink/50";
+  const progressNote =
+    progress === "full" && !done ? " (all courses taken)" : progress === "some" ? ` (${takenCount} of ${step.resources.length} courses taken)` : "";
   return (
     <li className="glass rounded-[24px]">
       <div className="flex items-center gap-4 p-4 sm:px-5">
         <button
           onClick={onToggle}
           aria-pressed={done}
-          aria-label={done ? `Mark step ${index + 1} as not done` : `Mark step ${index + 1} as done`}
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[14px] font-semibold transition-colors ${
-            done ? "bg-ink text-white" : "border-2 border-ink/20 bg-white text-ink hover:border-ink/50"
-          }`}
+          aria-label={(done ? `Mark step ${index + 1} as not done` : `Mark step ${index + 1} as done`) + progressNote}
+          title={progressNote.trim().replace(/[()]/g, "") || undefined}
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[14px] font-semibold transition-colors ${circle}`}
         >
           {done ? <CheckIcon width={16} height={16} className="shrink-0" /> : index + 1}
         </button>

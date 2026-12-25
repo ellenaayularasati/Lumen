@@ -1,5 +1,6 @@
 "use client";
 
+import { OutlookTag } from "./OutlookTag";
 import { useState } from "react";
 import {
   DIMENSIONS,
@@ -100,16 +101,13 @@ export function ResultsHeader({
             )}
           </button>
         )}
-        <button className="btn-quiet !min-h-9 whitespace-nowrap !px-3 !text-[13px] text-ink-soft" onClick={onReset}>
-          {sample ? (
-            <>
-              <ArrowLeftIcon width={15} height={15} className="mr-1 inline-block shrink-0 align-[-3px]" />
-              Back
-            </>
-          ) : (
-            "Start over"
-          )}
-        </button>
+        {/* Sample mode keeps a way back to the welcome screen. Otherwise refreshing the page starts over. */}
+        {sample && (
+          <button className="btn-quiet !min-h-9 whitespace-nowrap !px-3 !text-[13px] text-ink-soft" onClick={onReset}>
+            <ArrowLeftIcon width={15} height={15} className="mr-1 inline-block shrink-0 align-[-3px]" />
+            Back
+          </button>
+        )}
       </span>
     </div>
   );
@@ -150,6 +148,8 @@ type Props = {
   /** What they do for work now, shown under the summary with a way to change it. */
   workNote?: string | null;
   onChangeWork?: () => void;
+  /** "Your major and this job" in a role's details. */
+  majorFit?: (career: Career) => React.ReactNode;
 };
 
 const DIRECTION_LABEL = { stay: "Stay the course", adjust: "Adjust your course", pivot: "Time for a new direction" } as const;
@@ -176,6 +176,7 @@ export function Heatmap({
   onDismissChanges,
   workNote = null,
   onChangeWork,
+  majorFit,
 }: Props) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [askSave, setAskSave] = useState(false);
@@ -301,6 +302,10 @@ export function Heatmap({
             Ratings are rough estimates of fit from your conversation, not a prediction of success or of getting hired.
           </p>
           <p className="mt-2 text-[12.5px] leading-snug text-ink-soft">{MATCH_DISCLAIMER}</p>
+          <p className="mt-2 text-[12.5px] leading-snug text-ink-soft">
+            Tags like &ldquo;Growing field&rdquo; or &ldquo;Shrinking demand&rdquo; are general trends from AI, not live
+            job data, and vary by country. Paths with no tag just have no clear trend.
+          </p>
         </div>
       </details>
 
@@ -324,6 +329,7 @@ export function Heatmap({
                         Less obvious
                       </span>
                     )}
+                    <OutlookTag outlook={career.outlook} />
                   </span>
                   <span className="mt-1 block text-[14px] leading-snug text-ink-soft">{career.one_liner}</span>
                 </span>
@@ -454,6 +460,7 @@ export function Heatmap({
           onPlan={!sample && onPlan ? () => onPlan(open.title) : undefined}
           sample={sample}
           jobLocation={sample ? "" : jobLocation}
+          majorFit={majorFit?.(open)}
         />
       )}
     </main>
@@ -467,7 +474,9 @@ function RoleDetail({
   onPlan,
   sample,
   jobLocation,
+  majorFit,
 }: {
+  majorFit?: React.ReactNode;
   career: Career;
   match: Match;
   onClose: () => void;
@@ -477,6 +486,12 @@ function RoleDetail({
 }) {
   return (
     <Sheet title={career.title} onClose={onClose} wide>
+      {career.outlook && (
+        <p className="mb-2 flex flex-wrap items-center gap-2 text-[12.5px] text-ink-soft">
+          <OutlookTag outlook={career.outlook} />
+          General trend, not live job data.
+        </p>
+      )}
       <p className="text-[15.5px] leading-relaxed text-ink-soft">{career.one_liner}</p>
       <MatchExplainer match={match} />
       {onPlan && (
@@ -485,6 +500,7 @@ function RoleDetail({
         </button>
       )}
 
+      {majorFit}
       <DetailList title="Why it might fit" items={career.why_fit} />
       <DetailList title="From what you said" items={career.evidence} />
 

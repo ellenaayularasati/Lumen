@@ -71,6 +71,7 @@ export const SAMPLE_RESULTS: CareerResults = {
     },
     {
       title: "Community Manager",
+      outlook: "growing",
       one_liner: "Builds and looks after a group of members, customers or fans, online and in person.",
       less_obvious: false,
       ratings: {
@@ -111,6 +112,7 @@ export const SAMPLE_RESULTS: CareerResults = {
     },
     {
       title: "Brand & Content Marketer",
+      outlook: "changing_with_ai",
       one_liner: "Creates campaigns, posts and stories that get people interested in something.",
       less_obvious: false,
       ratings: {
@@ -151,6 +153,7 @@ export const SAMPLE_RESULTS: CareerResults = {
     },
     {
       title: "UX Researcher",
+      outlook: "competitive",
       one_liner: "Talks to people to learn what they need, so products can be designed better.",
       less_obvious: true,
       ratings: {
@@ -205,6 +208,7 @@ export const SAMPLE_STUDY: StudyEntry = {
       },
       {
         name: "Communication and Media",
+        outlook: "changing_with_ai",
         kind: "major",
         why_fit:
           "They explain things simply and made the event's posters and social posts, which this major builds on with writing, design and storytelling.",

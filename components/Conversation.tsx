@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useDictation } from "@/hooks/useDictation";
 import { useSpeech } from "@/hooks/useSpeech";
 import type { Session } from "@/hooks/useSession";
-import { FIRST_QUESTION, LINKEDIN_OPENING_NOTE, OPENING } from "@/lib/prompts";
+import { FIRST_QUESTION } from "@/lib/prompts";
 import type { ChatMessage, CoachTurn } from "@/lib/schemas";
 import { linkedinBackground } from "@/lib/linkedinImport";
 import { AuraOrb, type OrbState } from "./Aura";
@@ -52,19 +52,15 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
     if (voiceMode.current && !readyRef.current) startListening();
   }, [startListening]);
 
-  // Begin the conversation: the coach speaks first.
+  // Begin the conversation: the coach goes straight to its first question.
   useEffect(() => {
     if (messages.length > 0) return;
-    const opening = session.linkedin ? `${OPENING} ${LINKEDIN_OPENING_NOTE}` : OPENING;
     update({
-      messages: [
-        { role: "coach", text: opening },
-        { role: "coach", text: FIRST_QUESTION },
-      ],
+      messages: [{ role: "coach", text: FIRST_QUESTION }],
       startedAt: Date.now(),
       currentTopic: "interests",
     });
-    speech.speak(`${opening} ${FIRST_QUESTION}`);
+    speech.speak(FIRST_QUESTION);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -203,7 +199,6 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
     return () => window.removeEventListener("resize", fit);
   }, [lastCoachIndex, messages.length, error, readyForReview, dictation.error]);
   const coachText = lastCoachIndex >= 0 ? messages[lastCoachIndex].text : "";
-  const isOpening = messages.length === 2 && messages.every((m) => m.role === "coach");
   const waitingOnRetry = messages.length > 0 && messages[messages.length - 1].role === "user" && !thinking;
   const hasAnswered = messages.some((m) => m.role === "user");
 
@@ -290,11 +285,6 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
 
 
         <div aria-live="polite" className="w-full">
-          {isOpening && (
-            <p className="fade-in mx-auto mb-[calc(1.25rem*var(--fit,1))] max-w-[400px] text-[calc(15px*max(var(--fit,1),0.87))] leading-relaxed text-ink-soft">
-              {messages[0]?.role === "coach" ? messages[0].text : OPENING}
-            </p>
-          )}
           <p
             key={lastCoachIndex}
             className={`fade-in mx-auto max-w-[440px] font-serif leading-[1.25] tracking-[-0.01em] transition-opacity duration-500 ${

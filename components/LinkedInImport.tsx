@@ -161,9 +161,14 @@ export function LinkedInImport({ current, onImported, onRemove, onClose }: Props
             }`}
           >
             {state === "reading" ? (
-              <p role="status" className="text-[15px] font-medium">
-                Reading your LinkedIn… about 20 seconds
-              </p>
+              <div role="status">
+                <p className="text-[15px] font-medium">Reading your LinkedIn… about 20 seconds</p>
+                <p className="mx-auto mt-3 max-w-[340px] text-[13.5px] leading-relaxed text-ink-soft">
+                  While you wait: the coach won&rsquo;t quiz you about your CV. The questions are about what you enjoy
+                  and want, and your matches aren&rsquo;t limited to what&rsquo;s on your LinkedIn. It just saves you
+                  retyping your studies and jobs.
+                </p>
+              </div>
             ) : (
               <>
                 <PageIcon width={30} height={30} className="text-ink-soft" />

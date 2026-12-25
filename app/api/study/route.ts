@@ -1,6 +1,6 @@
 import { STUDY_SYSTEM } from "@/lib/prompts";
 import { errorResponse, generateStructured } from "@/lib/claude";
-import { StudyPlanSchema, StudyRequestSchema } from "@/lib/schemas";
+import { StudyPlanOutputSchema, StudyRequestSchema } from "@/lib/schemas";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     const plan = await generateStructured({
       system: STUDY_SYSTEM,
       messages: [{ role: "user", content }],
-      schema: StudyPlanSchema,
+      schema: StudyPlanOutputSchema,
       effort: "low",
       maxTokens: 12000,
     });

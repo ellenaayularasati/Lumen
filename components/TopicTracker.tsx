@@ -21,7 +21,7 @@ export const TOPIC_COLORS: Record<Checkpoint, [string, string]> = {
   values: ["#a8d5f5", "#bfe0f8"],
   financial: ["#a8d5f5", "#b4e4cc"],
   sustainability: ["#b4e4cc", "#c6ecd9"],
-  life_vision: ["#b4e4cc", "#fff3d6"],
+  life_vision: ["#f0cf78", "#f8e6b4"],
 };
 
 type Props = { covered: Checkpoint[]; current: Checkpoint | null };

@@ -1,5 +1,6 @@
 "use client";
 
+import { OutlookTag } from "./OutlookTag";
 import { useEffect, useRef, useState } from "react";
 import {
   EDUCATION_LABELS,
@@ -14,6 +15,9 @@ import {
 } from "@/lib/schemas";
 import { AuraOrb } from "./Aura";
 import { Choice } from "./Choice";
+import { HoldButton } from "./HoldButton";
+import { Sheet } from "./Sheet";
+import type { LinkedInStudies } from "@/lib/linkedinImport";
 import { ArrowLeftIcon, CheckIcon, ChevronIcon, CloseIcon, HeartIcon } from "./Icons";
 import { SUBJECT_PARTS, studyMatch } from "@/lib/match";
 import { MatchRing } from "./MatchRing";
@@ -39,7 +43,7 @@ type Props = {
   /** Shown at the top in place of the "Majors" label, e.g. the results header with their photo and name. */
   header?: React.ReactNode;
   /** Their latest studies from LinkedIn, so they aren't asked again. */
-  fromLinkedIn?: { field: string; stillStudying: boolean } | null;
+  fromLinkedIn?: LinkedInStudies | null;
   /** Fictional sample majors: shown as-is, with a sample banner and no editing or saving. */
   sample?: boolean;
 };
@@ -119,10 +123,12 @@ export function Study({
   const key = studyKey(careers, education);
   const [mode, setMode] = useState<"form" | "loading" | "plan">(entry && education ? "plan" : "form");
   const [draft, setDraft] = useState<Education>(
-    education ?? { stage: "university", field: fromLinkedIn?.field ?? "" },
+    education ?? { stage: fromLinkedIn?.suggestedStage ?? "university", field: fromLinkedIn?.field ?? "" },
   );
-  // Still studying, per LinkedIn, so the stage can be picked for them.
-  const [chosen, setChosen] = useState(!!education || !!fromLinkedIn?.stillStudying);
+  // When their LinkedIn shows where they are, that's picked for them (they can still change it).
+  const [chosen, setChosen] = useState(!!education || !!fromLinkedIn?.suggestedStage);
+  // "In high school" when their LinkedIn shows a degree: ask before going on.
+  const [confirmSchool, setConfirmSchool] = useState(false);
   // Show the LinkedIn studies as a summary rather than a box to type in, unless they choose to edit.
   const [editField, setEditField] = useState(false);
   const [fieldError, setFieldError] = useState(false);
@@ -253,7 +259,35 @@ export function Study({
 
   const field = FIELD_PROMPT[draft.stage];
   const needsField = chosen && !!field?.required && draft.field.trim() === "";
-  const submit = () => {
+  const linkedinDegree = fromLinkedIn?.level === "degree" ? fromLinkedIn : null;
+  const degreePhrase = linkedinDegree
+    ? linkedinDegree.degreeLabel === "university studies"
+      ? linkedinDegree.suggestedStage === "university"
+        ? "you're at university"
+        : linkedinDegree.suggestedStage === "graduated_open"
+          ? "you've been to university"
+          : "university studies"
+      : linkedinDegree.suggestedStage === "university"
+        ? `you're studying for a ${linkedinDegree.degreeLabel}`
+        : linkedinDegree.suggestedStage === "graduated_open"
+          ? `you've finished a ${linkedinDegree.degreeLabel}`
+          : `a ${linkedinDegree.degreeLabel}` // no dates, so not saying whether it's finished
+    : "";
+  // Picking a stage their LinkedIn contradicts: high school when it shows a degree, or
+  // graduated when it shows they're still studying. Both need a confirmation to go on.
+  const conflict: "school" | "graduated" | null = !linkedinDegree
+    ? null
+    : draft.stage === "high_school"
+      ? "school"
+      : linkedinDegree.suggestedStage === "university" && draft.stage.startsWith("graduated")
+        ? "graduated"
+        : null;
+  const schoolConflict = conflict !== null;
+  const submit = (confirmed = false) => {
+    if (schoolConflict && !confirmed) {
+      setConfirmSchool(true);
+      return;
+    }
     if (needsField) {
       setFieldError(true);
       document.getElementById("edu-field")?.focus();
@@ -297,10 +331,45 @@ export function Study({
             }}
           />
         </div>
+        {linkedinDegree && chosen && (schoolConflict || !(field && fieldFromLinkedIn)) && (
+          <p
+            className={`mt-4 rounded-2xl px-4 py-3 text-[14px] leading-snug ${
+              schoolConflict ? "bg-cream-soft text-cream-ink" : "bg-aura-sky/30 text-ink"
+            }`}
+          >
+            {schoolConflict ? (
+              <>
+                <span className="font-semibold">
+                  {conflict === "graduated"
+                    ? `You picked graduated, but your LinkedIn shows ${degreePhrase} and haven't finished yet.`
+                    : `You picked high school, but your LinkedIn shows ${degreePhrase}.`}
+                </span>{" "}
+                {linkedinDegree.suggestedStage && (
+                  <button
+                    className="font-medium underline underline-offset-2"
+                    onClick={() => setDraft((d) => ({ ...d, stage: linkedinDegree.suggestedStage! }))}
+                  >
+                    Use &ldquo;{EDUCATION_LABELS[linkedinDegree.suggestedStage]}&rdquo;
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="font-semibold">From your LinkedIn:</span> {degreePhrase}
+                {draft.stage === linkedinDegree.suggestedStage ? ", so I've picked this for you. Change it if it's not right." : "."}
+              </>
+            )}
+          </p>
+        )}
         {chosen && field && fieldFromLinkedIn && (
           <div className="mt-5 rounded-2xl bg-aura-sky/30 px-4 py-3">
             <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-soft">From your LinkedIn</p>
             <p className="mt-1 text-[15px] font-medium leading-snug">{draft.field}</p>
+            {linkedinDegree && draft.stage === linkedinDegree.suggestedStage && (
+              <p className="mt-1 text-[13.5px] leading-snug text-ink-soft">
+                It shows {degreePhrase}, so I&rsquo;ve picked &ldquo;{EDUCATION_LABELS[draft.stage]}&rdquo; for you.
+              </p>
+            )}
             <button
               className="mt-1 text-[13px] font-medium text-ink-soft underline underline-offset-2 hover:text-ink"
               onClick={() => setEditField(true)}
@@ -341,9 +410,56 @@ export function Study({
         </p>
       )}
 
-      <button className="btn-primary mt-6 w-full" disabled={!chosen} aria-disabled={needsField} onClick={submit}>
+      <button className="btn-primary mt-6 w-full" disabled={!chosen} aria-disabled={needsField} onClick={() => submit()}>
         {draft.stage === "graduated_done" ? "Show courses I could take" : "Show what I could study"}
       </button>
+
+      {confirmSchool && linkedinDegree && (
+        <Sheet
+          title={conflict === "graduated" ? "Continue as graduated?" : "Continue with high school?"}
+          onClose={() => setConfirmSchool(false)}
+        >
+          <p className="text-[15.5px] leading-relaxed text-ink-soft">
+            {conflict === "graduated" ? (
+              <>
+                You picked &ldquo;{EDUCATION_LABELS[draft.stage]}&rdquo;, but your LinkedIn shows {degreePhrase} and
+                haven&rsquo;t graduated yet. If you continue, your suggestions will be for someone who has finished
+                studying.
+              </>
+            ) : (
+              <>
+                You picked &ldquo;In high school&rdquo;, but your LinkedIn shows {degreePhrase}. If you continue, your
+                suggestions will be for someone still in high school.
+              </>
+            )}
+          </p>
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-start">
+            {linkedinDegree.suggestedStage && (
+              <button
+                className="btn-primary flex-1"
+                onClick={() => {
+                  setDraft((d) => ({ ...d, stage: linkedinDegree.suggestedStage! }));
+                  setConfirmSchool(false);
+                }}
+              >
+                Use &ldquo;{EDUCATION_LABELS[linkedinDegree.suggestedStage]}&rdquo;
+              </button>
+            )}
+            <HoldButton
+              className="flex-1"
+              seconds={2}
+              idleHint="Press and hold for 2 seconds"
+              hint={conflict === "graduated" ? "Hold for 2 seconds to continue as graduated" : "Hold for 2 seconds to continue with high school"}
+              onConfirm={() => {
+                setConfirmSchool(false);
+                submit(true);
+              }}
+            >
+              Yes, continue
+            </HoldButton>
+          </div>
+        </Sheet>
+      )}
     </main>
   );
 }
@@ -469,6 +585,7 @@ function PlanView({
                         Less obvious
                       </span>
                     )}
+                    <OutlookTag outlook={path.outlook} className="!text-[11.5px]" />
                     {updated?.newNames.includes(path.name) && (
                       <span className="rounded-full bg-mint-soft px-2.5 py-0.5 text-[11.5px] font-semibold text-mint-ink">New</span>
                     )}
@@ -624,6 +741,12 @@ function PlanView({
       </section>
 
       <p className="mt-5 px-1 text-[13px] leading-relaxed text-ink-soft">{plan.caveat}</p>
+      {plan.paths.some((p) => p.outlook) && (
+        <p className="mt-2 px-1 text-[12.5px] leading-relaxed text-ink-soft">
+          Tags like &ldquo;Growing field&rdquo; or &ldquo;Shrinking demand&rdquo; are general trends from AI, not live job
+          data, and vary by country.
+        </p>
+      )}
 
       {!sample && error && (
         <p role="alert" className="mt-6 rounded-2xl bg-aura-pink/60 px-4 py-3 text-[14px] text-pink-ink">
