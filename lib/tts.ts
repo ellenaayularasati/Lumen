@@ -19,7 +19,14 @@ type State = { loading: Promise<KokoroTTS> | null; ready: boolean; failed: boole
 const g = globalThis as unknown as { __lumenTts?: State };
 const state: State = (g.__lumenTts ??= { loading: null, ready: false, failed: false, queue: Promise.resolve() });
 
+// On a hosted deployment the local model is too big to ship, so the browser's own voice is used.
+const DISABLED = Boolean(process.env.VERCEL) && process.env.LUMEN_SERVER_VOICE !== "true";
+
 export function loadVoice(): Promise<KokoroTTS> {
+  if (DISABLED) {
+    state.failed = true;
+    return Promise.reject(new Error("The server voice is off on this deployment."));
+  }
   if (!state.loading) {
     state.failed = false;
     state.loading = import("kokoro-js")
@@ -39,7 +46,7 @@ export function loadVoice(): Promise<KokoroTTS> {
 }
 
 export function voiceStatus() {
-  return { ready: state.ready, failed: state.failed };
+  return { ready: state.ready, failed: DISABLED || state.failed };
 }
 
 // The voice model pads every clip with about 0.3 s of silence before and

@@ -15,7 +15,15 @@ export function Welcome({
   openError,
   linkedin,
   onLinkedIn,
+  ensureAi,
+  aiNote,
+  onChangeAi,
 }: {
+  /** Runs the action once an AI is connected (asks for their key first if needed). */
+  ensureAi: (then: () => void) => void;
+  /** e.g. "your Anthropic key", once they've connected their own. */
+  aiNote: string | null;
+  onChangeAi: () => void;
   onStart: () => void;
   onSample: () => void;
   onOpenPlan: (file: File) => void;
@@ -75,7 +83,7 @@ export function Welcome({
         </button>
         <button
           className={`btn-quiet w-full whitespace-nowrap !min-h-9 !py-1 !text-[clamp(13px,3.6vw,14.5px)] ${linkedin ? "text-success" : "text-ink-soft"}`}
-          onClick={() => setLinkedinOpen(true)}
+          onClick={() => ensureAi(() => setLinkedinOpen(true))}
           aria-haspopup="dialog"
           aria-label={linkedin ? `LinkedIn added: ${linkedinSummary(linkedin)}. View or change` : "Add your LinkedIn first (optional)"}
         >
@@ -104,6 +112,14 @@ export function Welcome({
             if (file) onOpenPlan(file);
           }}
         />
+        {aiNote && (
+          <p className="text-[12.5px] text-ink-soft">
+            Using {aiNote} ·{" "}
+            <button className="font-medium underline underline-offset-2 hover:text-ink" onClick={onChangeAi}>
+              Change
+            </button>
+          </p>
+        )}
         {openError && (
           <p role="alert" className="text-[13.5px] text-pink-ink">
             {openError}

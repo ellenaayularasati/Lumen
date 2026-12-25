@@ -6,7 +6,7 @@ This is an exploration tool. It is not a psychological assessment, a hiring tool
 
 ## Run it
 
-Requires Node.js 20 or newer and an Anthropic API key.
+Requires Node.js 20 or newer. An Anthropic API key in `.env.local` is optional: without one, Lumen asks each person for their own key (see "Bring your own key").
 
 ```bash
 npm install
@@ -24,12 +24,31 @@ Other commands: `npm run build` (production build), `npm run start` (serve the b
 
 | Name | Required | Purpose |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Yes | Used only on the server to call Claude. Never sent to the browser. |
+| `ANTHROPIC_API_KEY` | No | Your own key, for running Lumen on your computer. Used only on the server, never sent to the browser. Ignored on Vercel (see below). |
+| `LUMEN_SHARE_SERVER_KEY` | No | Set to `true` only if you deliberately want a Vercel deployment to use `ANTHROPIC_API_KEY` for every visitor. Leave unset to keep your key private. |
+| `LUMEN_SERVER_VOICE` | No | Set to `true` to try the Kokoro voice on Vercel. Off by default there (the model is too large); the browser's voice is used instead. |
 | `CAREER_MODEL` | No | Claude model ID. Defaults to `claude-opus-5-5`. |
 | `COACH_VOICE` | No | Kokoro voice name. Defaults to `af_heart`. Other female voices: `af_bella`, `af_nicole`, `af_sarah`, `af_aoede`, `af_kore`, `af_nova`, `af_sky`. |
 | `COACH_VOICE_SPEED` | No | Speaking pace. Defaults to `1.15` (1 is the voice's normal pace). |
 
-Without a key, the conversation shows a clear error and "See a sample first" still works with labeled made-up data.
+Without a key, Lumen asks for one before starting, and "See a sample first" still works with labelled made-up data.
+
+## Bring your own key
+
+When the server has no key of its own (always the case on Vercel), each visitor connects their own AI before starting:
+
+- **Anthropic (Claude):** paste an API key. Optionally a model ID (defaults to `claude-opus-5-5`). Everything works, including reading a LinkedIn PDF.
+- **OpenAI-compatible:** paste an API key, a base URL (e.g. `https://api.openai.com/v1`, `https://openrouter.ai/api/v1`, `https://api.groq.com/openai/v1`) and a model name. Everything works except reading a LinkedIn PDF; pasting the skills text works instead. Results depend on the model: pick one that supports JSON output.
+
+The key is held only in that browser tab's memory (refresh forgets it). It's sent in request headers to this site's own `/api` routes, which use it for that one request to the visitor's provider. It isn't stored or logged. Lumen checks it with one tiny request when they press Connect. On the deployed site, private and local addresses are blocked as base URLs.
+
+## Deploy on Vercel (free)
+
+1. Push the repo to GitHub (it can stay private).
+2. Sign in at vercel.com with GitHub, choose **Add New → Project**, import the repo, and press **Deploy**. No settings or environment variables are needed.
+3. Every push to `main` redeploys automatically.
+
+Do not add `ANTHROPIC_API_KEY` in Vercel unless you want visitors to use it; even then it's ignored unless `LUMEN_SHARE_SERVER_KEY=true`. On Vercel the coach uses the browser's built-in voice, and the username list lives in temporary storage, so names may be reused after a while.
 
 ## The flow
 
@@ -52,7 +71,7 @@ Without a key, the conversation shows a clear error and "See a sample first" sti
 
 - No login and no database. The session lives only in memory, so refreshing the page (or "Start over") starts fresh as a new person. A downloaded plan file is how someone picks up where they left off.
 - The one exception is usernames: `data/usernames.json` keeps each username and a hash of its secret (nothing else) so no two people share one. On hosts that wipe local files this list won't last; use a small database there.
-- Conversation text is sent to Anthropic's API to generate replies, the profile and the career map. The server does not log transcripts.
+- Conversation text is sent to Anthropic's API (or the visitor's chosen OpenAI-compatible provider) to generate replies, the profile and the career map. The server does not log transcripts or keys.
 - Feedback answers stay on screen unless the participant copies them.
 - City suggestions in the lifestyle simulator come from Open-Meteo's free geocoding search (no key). Only the typed city text is sent, through this server. If it can't be reached, people can still type a city.
 - LinkedIn is reached by plain links only (`lib/linkedin.ts`). They open LinkedIn's own search pages in a new tab; the role name and any location typed are in the link. The app uses no LinkedIn API, reads nothing back from LinkedIn, never posts or sends messages, and is not affiliated with LinkedIn.

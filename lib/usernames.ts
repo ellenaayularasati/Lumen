@@ -7,7 +7,10 @@ import path from "node:path";
 // lowercased username, a hash of the owner's secret, and when it was claimed.
 // Nothing else about the person is kept here.
 
-const FILE = process.env.USERNAMES_FILE || path.join(process.cwd(), "data", "usernames.json");
+// On Vercel only /tmp is writable (and it's per instance), so names are only kept for a while there.
+const FILE =
+  process.env.USERNAMES_FILE ||
+  (process.env.VERCEL ? "/tmp/lumen-usernames.json" : path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "usernames.json"));
 
 type Entry = { tokenHash: string; claimedAt: string };
 type Registry = Record<string, Entry>;
@@ -23,7 +26,7 @@ function sameHash(a: string, b: string) {
 
 async function load(): Promise<Registry> {
   try {
-    return JSON.parse(await readFile(FILE, "utf8")) as Registry;
+    return JSON.parse(await readFile(/*turbopackIgnore: true*/ FILE, "utf8")) as Registry;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
     throw error;
@@ -31,10 +34,10 @@ async function load(): Promise<Registry> {
 }
 
 async function save(registry: Registry) {
-  await mkdir(path.dirname(FILE), { recursive: true });
+  await mkdir(/*turbopackIgnore: true*/ path.dirname(FILE), { recursive: true });
   const tmp = `${FILE}.${process.pid}.tmp`;
-  await writeFile(tmp, JSON.stringify(registry, null, 2));
-  await rename(tmp, FILE);
+  await writeFile(/*turbopackIgnore: true*/ tmp, JSON.stringify(registry, null, 2));
+  await rename(/*turbopackIgnore: true*/ tmp, FILE);
 }
 
 // Run changes one at a time so two people can't grab the same name at once.

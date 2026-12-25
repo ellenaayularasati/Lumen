@@ -4,6 +4,8 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { ArrowLeftIcon } from "@/components/Icons";
 import { HelpChat } from "@/components/HelpChat";
 import { WorkQuestion } from "@/components/WorkQuestion";
+import { ConnectAI } from "@/components/ConnectAI";
+import { getAiSettings, installAiFetch } from "@/lib/clientAi";
 import { WORK_LABELS, type Education, type Work } from "@/lib/schemas";
 import type { HelpTarget } from "@/lib/help";
 import { DIMENSION_LABELS as HELP_DIMS } from "@/lib/schemas";
@@ -80,6 +82,30 @@ export default function Home() {
   const [helpKey, setHelpKey] = useState(0);
   // Changing their answer to "Are you working right now?" on the Jobs tab.
   const [editWork, setEditWork] = useState(false);
+  // Bring your own key: null until we know whether this server has its own key (only on the
+  // owner's computer). "connect" holds what to do once they've connected.
+  const [serverKey, setServerKey] = useState<boolean | null>(null);
+  const [aiConnected, setAiConnected] = useState(false);
+  const [connect, setConnect] = useState<{ then: (() => void) | null } | null>(null);
+  useEffect(() => {
+    installAiFetch();
+    fetch("/api/ai")
+      .then((r) => r.json())
+      .then((d) => setServerKey(Boolean(d?.serverKey)))
+      .catch(() => setServerKey(false));
+    // A request found no key, or a rejected one: ask them to connect (again).
+    const needed = () => setConnect({ then: null });
+    window.addEventListener("lumen-ai-needed", needed);
+    return () => window.removeEventListener("lumen-ai-needed", needed);
+  }, []);
+  /** Runs `then` right away if an AI is available, otherwise after they connect one. */
+  const ensureAi = useCallback(
+    (then: () => void) => {
+      if (serverKey || getAiSettings()) then();
+      else setConnect({ then });
+    },
+    [serverKey],
+  );
   const resetAll = useCallback(() => {
     setHelpKey((k) => k + 1);
     epoch.current++;
@@ -515,6 +541,17 @@ export default function Home() {
   return (
     <>
       <AuraBackground tone="light" />
+      {connect && (
+        <ConnectAI
+          onConnected={() => {
+            setAiConnected(true);
+            const then = connect.then;
+            setConnect(null);
+            then?.();
+          }}
+          onClose={() => setConnect(null)}
+        />
+      )}
       {ready && (
         <HelpChat
           key={helpKey}
@@ -533,12 +570,15 @@ export default function Home() {
 
       {stage === "welcome" && (
         <Welcome
+          ensureAi={ensureAi}
+          aiNote={aiConnected && getAiSettings() ? (getAiSettings()?.provider === "openai" ? "your OpenAI-compatible key" : "your Anthropic key") : null}
+          onChangeAi={() => setConnect({ then: null })}
           onStart={() => {
             primeVoice();
-            go({ stage: "conversation" });
+            ensureAi(() => go({ stage: "conversation" }));
           }}
           onSample={() => go({ stage: "results", sample: true, profile: SAMPLE_PROFILE, results: SAMPLE_RESULTS, resultsView: null })}
-          onOpenPlan={openPlan}
+          onOpenPlan={(file) => ensureAi(() => void openPlan(file))}
           openError={openError}
           linkedin={session.linkedin}
           onLinkedIn={(linkedin) => update({ linkedin })}
