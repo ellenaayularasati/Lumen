@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { INTRO_LINES } from "@/lib/intro";
 import { speechChunks } from "@/lib/speechChunks";
+import { startVoice, voiceClip } from "@/lib/voiceSource";
 
 // The coach's voice. Replies are spoken by a natural-sounding voice model that
-// runs on this computer (see lib/tts.ts and /api/speak). If that isn't
-// available, the browser's built-in voice is used instead.
+// runs on this computer (see lib/tts.ts and /api/speak), or, on a hosted
+// deployment, in the browser (lib/voiceSource.ts). If neither is available,
+// the browser's built-in voice is used instead.
 
 // ---------- Shared audio player ----------
 
@@ -57,7 +59,7 @@ export function primeVoice() {
     audio.src = SILENCE;
     audio.play().catch(() => undefined);
   }
-  fetch("/api/speak").catch(() => undefined);
+  startVoice();
 }
 
 // ---------- Built-in voice fallback ----------
@@ -204,17 +206,7 @@ export function useSpeech() {
       // Ask for every piece up front; the server works through them in
       // order, so later sentences are usually ready before they are needed.
       const pieces = speechChunks(text);
-      const clips = pieces.map((sentence) =>
-        fetch("/api/speak", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: sentence }),
-          signal: controller.signal,
-        }).then(async (response) => {
-          if (!response.ok) throw new Error("voice unavailable");
-          return response.arrayBuffer();
-        }),
-      );
+      const clips = pieces.map((sentence) => voiceClip(sentence, controller.signal));
       clips.forEach((clip) => clip.catch(() => undefined));
       const next = (i: number) =>
         i === 0
@@ -322,13 +314,8 @@ export function useIntroVoice() {
 
   useEffect(() => {
     clips.current = INTRO_LINES.map((text) =>
-      fetch("/api/speak", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      }).then(async (response) => {
-        if (!response.ok) throw new Error("voice unavailable");
-        const url = URL.createObjectURL(await response.blob());
+      voiceClip(text).then((wav) => {
+        const url = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
         urls.current.push(url);
         return url;
       }),

@@ -48,7 +48,9 @@ The key is held only in that browser tab's memory (refresh forgets it). It's sen
 2. Sign in at vercel.com with GitHub, choose **Add New → Project**, import the repo, and press **Deploy**. No settings or environment variables are needed.
 3. Every push to `main` redeploys automatically.
 
-Do not add `ANTHROPIC_API_KEY` in Vercel unless you want visitors to use it; even then it's ignored unless `LUMEN_SHARE_SERVER_KEY=true`. On Vercel the coach uses the browser's built-in voice, and the username list lives in temporary storage, so names may be reused after a while.
+Do not add `ANTHROPIC_API_KEY` in Vercel unless you want visitors to use it; even then it's ignored unless `LUMEN_SHARE_SERVER_KEY=true`. The username list lives in temporary storage there, so names may be reused after a while.
+
+**Voice on Vercel.** The server doesn't run the voice model there. Instead, on desktop browsers, the same Kokoro model (8-bit), Heart voice, speed and pause trimming run in the visitor's browser, in a Web Worker (`lib/kokoro.worker.ts`, shared settings in `lib/voiceAudio.ts`). The first visit downloads about 88 MB of model files from Hugging Face and the speech runtime from jsDelivr; the browser keeps them for later visits. Until the model is ready, and on phones and tablets or if anything fails, the browser's built-in voice is used. The text being spoken never leaves the browser.
 
 ## The flow
 
