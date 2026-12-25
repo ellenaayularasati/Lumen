@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { INTRO_LINES } from "@/lib/intro";
 import { speechChunks } from "@/lib/speechChunks";
-import { startVoice, voiceClip } from "@/lib/voiceSource";
+import { firstAudioWaitMs, startVoice, voiceClip } from "@/lib/voiceSource";
 
 // The coach's voice. Replies are spoken by a natural-sounding voice model that
 // runs on this computer (see lib/tts.ts and /api/speak), or, on a hosted
@@ -87,7 +87,6 @@ function pickVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null 
   return [...english].sort((a, b) => score(b) - score(a))[0];
 }
 
-const FIRST_AUDIO_TIMEOUT_MS = 9000;
 
 export function useSpeech() {
   const [speaking, setSpeaking] = useState(false);
@@ -212,7 +211,7 @@ export function useSpeech() {
         i === 0
           ? Promise.race([
               clips[0],
-              new Promise<never>((_, reject) => setTimeout(() => reject(new Error("slow")), FIRST_AUDIO_TIMEOUT_MS)),
+              new Promise<never>((_, reject) => setTimeout(() => reject(new Error("slow")), firstAudioWaitMs())),
             ])
           : clips[i];
 

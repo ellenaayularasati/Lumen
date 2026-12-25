@@ -8,6 +8,7 @@ import { FIRST_QUESTION } from "@/lib/prompts";
 import type { ChatMessage, CoachTurn } from "@/lib/schemas";
 import { linkedinBackground } from "@/lib/linkedinImport";
 import { AuraOrb, type OrbState } from "./Aura";
+import { VoiceStatus } from "./VoiceStatus";
 import { ArrowUpIcon, CloseIcon, ListIcon, MicIcon, StopIcon, VolumeIcon, VolumeOffIcon } from "./Icons";
 import { Sheet } from "./Sheet";
 import { TopicTracker } from "./TopicTracker";
@@ -239,6 +240,7 @@ export function Conversation({ session, update, onFinish, onReset }: Props) {
             <ListIcon />
           </button>
         </div>
+        <VoiceStatus className="mx-2 min-w-0 truncate" />
         <button
           onClick={confirmReset}
           aria-label="Start over"

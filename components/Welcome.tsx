@@ -7,6 +7,7 @@ import { AuraOrb } from "./Aura";
 import { LinkedInImport, linkedinSummary } from "./LinkedInImport";
 import type { LinkedIn } from "@/lib/schemas";
 import { CheckIcon, PlusIcon, VolumeIcon } from "./Icons";
+import { VoiceStatus } from "./VoiceStatus";
 
 export function Welcome({
   onStart,
@@ -112,6 +113,7 @@ export function Welcome({
             if (file) onOpenPlan(file);
           }}
         />
+        <VoiceStatus />
         {aiNote && (
           <p className="text-[12.5px] text-ink-soft">
             Using {aiNote} ·{" "}

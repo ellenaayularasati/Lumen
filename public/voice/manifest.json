@@ -1,0 +1,10 @@
+{
+  "voice": "af_heart",
+  "speed": 1.15,
+  "trim": 4,
+  "clips": {
+    "Hi, I'm Lumen.": "e3c3514adaf3.wav",
+    "I'm here to help you find your direction, not just your next job.": "dd7d49189352.wav",
+    "Can you tell me about something you've done recently that you genuinely enjoyed?": "081c43e4c411.wav"
+  }
+}
